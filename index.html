@@ -313,9 +313,12 @@ body {
 // ══════════════════════════════════════════
 const WIN_TARGET   = 100;   // puntos totales para ganar
 const PIPE_GAP     = 168;   // (no usado, solo tuberías desde abajo)
+const BALL_INTERVAL = 38;   // frames entre pelotitas
+const BALL_COLORS   = ['#f1c40f','#e74c3c','#9b59b6','#3498db','#2ecc71','#f39c12','#e91e96','#1abc9c'];
 const BASE_INTERVAL= 110;   // frames entre tuberías
 const BASE_SPEED   = 3;     // velocidad inicial
-const GRAVITY      = 0.46;
+const GRAVITY      = 0.26;  // hover a ~20% del micrófono
+const SIGNAL_RANGE = 38;    // rango de señal sobre el piso de ruido
 const MAX_VY_UP    = 9;
 const MAX_VY_DOWN  = 11;
 const GAME_SECS    = 90;    // segundos por ronda
@@ -331,6 +334,7 @@ let micStream    = null;
 let spaceHeld    = false;
 let gameRunning  = false;
 let rafId        = null;
+let noiseFloor   = 0;       // nivel de ruido ambiente calibrado
 
 // ══════════════════════════════════════════
 //  STORAGE
@@ -386,9 +390,27 @@ function doReset() {
 // ══════════════════════════════════════════
 //  TEAM PICK + COUNTDOWN
 // ══════════════════════════════════════════
-function pickTeam(t) {
+async function pickTeam(t) {
   currentTeam = t;
-  initMic();
+  const color   = t === 'rojo' ? '#e74c3c' : '#3498db';
+  const elNum   = document.getElementById('cdwNum');
+  const elHint  = document.querySelector('.cdw-hint');
+  const elSub   = document.querySelector('.cdw-sub');
+
+  show('countdownScreen');
+  elNum.textContent        = '🎤';
+  elNum.style.color        = color;
+  elNum.style.fontSize     = '4.5rem';
+  elNum.style.animation    = 'none';
+  elHint.textContent       = 'Calibrando ruido ambiente…';
+  elSub.textContent        = 'Mantén silencio un momento 🤫';
+
+  await initMic();
+  await calibrateNoise(elHint);
+
+  elNum.style.fontSize  = '';
+  elHint.textContent    = '¡Prepárate para gritar!';
+  elSub.textContent     = 'Acerca el micrófono a tu boca';
   runCountdown();
 }
 
@@ -412,8 +434,24 @@ function runCountdown() {
 }
 
 // ══════════════════════════════════════════
-//  MICROPHONE
+//  MICROPHONE + CALIBRACIÓN
 // ══════════════════════════════════════════
+async function calibrateNoise(statusEl) {
+  if (!analyser) { noiseFloor = 12; return; }
+  const samples = [];
+  const STEPS = 22;
+  for (let i = 0; i < STEPS; i++) {
+    await new Promise(r => setTimeout(r, 60));
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(data);
+    samples.push(data.reduce((s,v) => s + v, 0) / data.length);
+    // Actualiza puntitos de progreso
+    if (statusEl) statusEl.textContent = 'Calibrando' + '.'.repeat((i % 3) + 1);
+  }
+  const avg = samples.reduce((a,b) => a + b, 0) / samples.length;
+  noiseFloor = avg + 10;  // buffer de 10 unidades sobre el ambiente
+}
+
 async function initMic() {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
@@ -433,7 +471,8 @@ function getVolume() {
     const data = new Uint8Array(analyser.frequencyBinCount);
     analyser.getByteFrequencyData(data);
     const avg = data.reduce((s,v) => s + v, 0) / data.length;
-    micVol = Math.min(1, avg / 55);
+    // Resta el piso de ruido; solo cuenta señal real por encima del ambiente
+    micVol = Math.max(0, Math.min(1, (avg - noiseFloor) / SIGNAL_RANGE));
   }
   return Math.max(micVol, spaceHeld ? 0.85 : 0);
 }
@@ -480,9 +519,11 @@ function startGame() {
   const popTexts = [];
 
   let pipes     = [];
+  let balls     = [];
   let score     = 0;
   let frame     = 0;
   let volLevel  = 0;
+  let ballHueIdx = 0;
   gameRunning   = true;
 
   // ── helpers ──────────────────────────────
@@ -634,7 +675,7 @@ function startGame() {
 
     // PHYSICS
     if (!bird.dead) {
-      const upForce = volLevel * 13.5;
+      const upForce = volLevel * 1.3;   // hover a ~20% (1.3 × 0.2 = 0.26 = GRAVITY)
       bird.vy = Math.max(-MAX_VY_UP, Math.min(MAX_VY_DOWN, bird.vy + GRAVITY - upForce));
       bird.y += bird.vy;
       bird.angle = Math.max(-0.52, Math.min(0.52, bird.vy * 0.075));
@@ -676,6 +717,45 @@ function startGame() {
       if (pipes[i].x < -90) pipes.splice(i, 1);
     }
 
+    // BALLS — spawn + update + collision
+    if (frame > 0 && frame % BALL_INTERVAL === 0) {
+      // spawn a chain of 2 balls staggered in height to force aiming
+      for (let b = 0; b < 2; b++) {
+        balls.push({
+          x:     W + 16 + b * 52,
+          y:     50 + Math.random() * (H - 130),
+          r:     13,
+          color: BALL_COLORS[ballHueIdx % BALL_COLORS.length],
+          pulse: Math.random() * Math.PI * 2   // phase offset for wobble
+        });
+        ballHueIdx++;
+      }
+    }
+    for (let i = balls.length - 1; i >= 0; i--) {
+      balls[i].x    -= speed;
+      balls[i].pulse += 0.12;
+      if (!bird.dead) {
+        const dx = bird.x - balls[i].x;
+        const dy = bird.y - balls[i].y;
+        if (Math.sqrt(dx*dx + dy*dy) < bird.r + balls[i].r) {
+          const bx = balls[i].x, by = balls[i].y, bc = balls[i].color;
+          balls.splice(i, 1);
+          score += 2;
+          document.getElementById('hudScore').textContent = score + ' pts';
+          for (let p = 0; p < 7; p++) popTexts.push({
+            x: bx + (Math.random()-0.5)*24,
+            y: by + (Math.random()-0.5)*24,
+            text: '★', life: 1 + Math.random()*0.4,
+            vx: (Math.random()-0.5)*3, vy: -2 - Math.random()*2,
+            color: bc, size: 14 + Math.random()*8
+          });
+          popTexts.push({ x: bx, y: by - 28, text: '+2', life: 1.2, vx:0, vy:-1.5, color:'#fff', size:22 });
+          continue;
+        }
+      }
+      if (balls[i].x < -30) balls.splice(i, 1);
+    }
+
     // CLOUDS
     clouds.forEach(cl => {
       cl.x -= cl.spd * 0.7;
@@ -684,9 +764,11 @@ function startGame() {
 
     // POP TEXTS
     for (let i = popTexts.length-1; i >= 0; i--) {
-      popTexts[i].y -= 1.8;
-      popTexts[i].life -= 0.04;
-      if (popTexts[i].life <= 0) popTexts.splice(i, 1);
+      const pt = popTexts[i];
+      pt.x    += pt.vx  || 0;
+      pt.y    += pt.vy  || -1.8;
+      pt.life -= 0.045;
+      if (pt.life <= 0) popTexts.splice(i, 1);
     }
 
     frame++;
@@ -727,14 +809,35 @@ function startGame() {
     // pipes
     pipes.forEach(p => drawPipe(ctx, p.x, p.gapY));
 
+    // balls
+    balls.forEach(b => {
+      const wobble = 1 + Math.sin(b.pulse) * 0.12;
+      const r = b.r * wobble;
+      // outer glow
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = b.color;
+      ctx.beginPath(); ctx.arc(b.x, b.y, r + 7, 0, Math.PI*2); ctx.fill();
+      ctx.globalAlpha = 1;
+      // main circle
+      const bg = ctx.createRadialGradient(b.x - r*0.3, b.y - r*0.3, 1, b.x, b.y, r);
+      bg.addColorStop(0, '#fff');
+      bg.addColorStop(0.25, b.color);
+      bg.addColorStop(1, b.color + '99');
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI*2); ctx.fill();
+      // shine
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.beginPath(); ctx.arc(b.x - r*0.32, b.y - r*0.32, r*0.28, 0, Math.PI*2); ctx.fill();
+    });
+
     // bird
     drawBird(ctx, bird, volLevel);
 
     // pop texts
     popTexts.forEach(p => {
-      ctx.globalAlpha = p.life;
-      ctx.font = 'bold 20px Arial';
-      ctx.fillStyle = clrLight;
+      ctx.globalAlpha = Math.min(1, p.life);
+      ctx.font = `bold ${p.size || 20}px Arial`;
+      ctx.fillStyle = p.color || clrLight;
       ctx.textAlign = 'center';
       ctx.fillText(p.text, p.x, p.y);
       ctx.globalAlpha = 1;
