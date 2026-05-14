@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎯 Ahorcado — Rojo vs Azul</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background:#0d0d1e;
+  font-family:'Segoe UI',Arial,sans-serif;
+  color:#fff;
+  min-height:100vh;
+  display:flex; align-items:center; justify-content:center;
+  padding:16px;
+}
+#app { width:100%; max-width:860px; text-align:center; }
+.screen { display:none; animation:fadeIn .3s ease; }
+.screen.active { display:block; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+
+.main-title {
+  font-size:clamp(2rem,6vw,3.5rem); font-weight:900;
+  background:linear-gradient(135deg,#f39c12,#e74c3c,#3498db);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+  margin-bottom:4px;
+}
+.subtitle { color:#8888aa; font-size:.95rem; margin-bottom:20px; }
+
+/* ── MENU ── */
+.teams-row { display:flex; gap:16px; justify-content:center; flex-wrap:wrap; margin-bottom:20px; }
+.team-card { background:rgba(255,255,255,.04); border-radius:18px; padding:18px 24px; min-width:190px; border:2px solid; flex:1; max-width:250px; }
+.team-card.rojo { border-color:#e74c3c; }
+.team-card.azul { border-color:#3498db; }
+.card-title { font-size:1.2rem; font-weight:700; margin-bottom:4px; }
+.team-card.rojo .card-title { color:#e74c3c; }
+.team-card.azul .card-title { color:#3498db; }
+.big-score { font-size:2.5rem; font-weight:900; }
+.prog-track { background:rgba(255,255,255,.1); border-radius:99px; height:10px; overflow:hidden; margin:6px 0 4px; }
+.prog-fill { height:100%; border-radius:99px; transition:width .6s; }
+.team-card.rojo .prog-fill { background:linear-gradient(90deg,#c0392b,#ff6b6b); }
+.team-card.azul .prog-fill { background:linear-gradient(90deg,#2980b9,#74b9ff); }
+.prog-label { font-size:.8rem; color:#aaa; }
+
+.btn { border:none; border-radius:12px; padding:12px 28px; font-size:1rem; font-weight:700; cursor:pointer; transition:transform .15s,box-shadow .15s; text-transform:uppercase; letter-spacing:1px; }
+.btn:hover { transform:translateY(-2px); box-shadow:0 8px 20px rgba(0,0,0,.35); }
+.btn-play  { background:linear-gradient(135deg,#f39c12,#e67e22); color:#fff; }
+.btn-ghost { background:rgba(255,255,255,.08); color:#ccc; font-size:.85rem; padding:8px 18px; }
+
+/* ── PICK ── */
+.pick-cards { display:flex; gap:20px; justify-content:center; flex-wrap:wrap; margin:20px 0; }
+.pick-card  { background:rgba(255,255,255,.04); border-radius:18px; padding:24px 32px; cursor:pointer; transition:all .25s; border:3px solid; flex:1; max-width:200px; }
+.pick-card.rojo { border-color:#e74c3c; }
+.pick-card.rojo:hover { background:rgba(231,76,60,.18); transform:scale(1.07); }
+.pick-card.azul { border-color:#3498db; }
+.pick-card.azul:hover { background:rgba(52,152,219,.18); transform:scale(1.07); }
+.pick-icon { font-size:4rem; margin-bottom:8px; }
+.pick-name { font-size:1.5rem; font-weight:800; }
+.pick-card.rojo .pick-name { color:#e74c3c; }
+.pick-card.azul .pick-name { color:#3498db; }
+
+/* ── GAME ── */
+.game-header {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:12px; flex-wrap:wrap; gap:8px;
+}
+.turn-pill {
+  display:flex; align-items:center; gap:8px;
+  font-size:1rem; font-weight:700;
+  padding:8px 16px; border-radius:99px;
+  background:rgba(255,255,255,.07);
+}
+.turn-dot { width:12px; height:12px; border-radius:50%; transition:background .3s; }
+.score-display { display:flex; gap:14px; }
+.score-item { display:flex; align-items:center; gap:6px; font-size:.95rem; font-weight:700; }
+.score-num { font-size:1.5rem; font-weight:900; }
+.errors-badge {
+  background:rgba(231,76,60,.2); border:1px solid rgba(231,76,60,.4);
+  border-radius:99px; padding:6px 14px; font-size:.9rem;
+}
+
+.game-main {
+  display:flex; gap:20px; align-items:flex-start;
+  justify-content:center; flex-wrap:wrap;
+  margin-bottom:16px;
+}
+
+#gallowsCanvas {
+  border-radius:12px;
+  background:rgba(255,255,255,.03);
+  border:1px solid rgba(255,255,255,.06);
+  flex-shrink:0;
+}
+
+.word-panel {
+  flex:1; min-width:260px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:12px; padding-top:8px;
+}
+.hint-pill {
+  background:rgba(255,255,255,.08); border-radius:99px;
+  padding:6px 18px; font-size:1.1rem;
+  letter-spacing:.5px;
+}
+.word-display {
+  display:flex; flex-wrap:wrap; gap:6px;
+  justify-content:center; align-items:flex-end;
+  padding:8px 0;
+}
+.tile {
+  display:inline-flex; align-items:center; justify-content:center;
+  width:38px; height:46px;
+  border-bottom:3px solid rgba(255,255,255,.35);
+  font-size:1.6rem; font-weight:900;
+  text-transform:uppercase;
+  transition:color .2s, border-color .2s, transform .2s;
+}
+.tile.space { width:14px; border:none; }
+.tile.revealed {
+  color:#fff;
+  border-bottom-color:#fff;
+  animation:popUp .3s cubic-bezier(.3,1.4,.5,1);
+}
+.tile.revealed.rojo { color:#ff6b6b; border-bottom-color:#e74c3c; }
+.tile.revealed.azul { color:#74b9ff; border-bottom-color:#3498db; }
+@keyframes popUp { 0%{transform:scale(.5) translateY(10px);opacity:0} 100%{transform:scale(1) translateY(0);opacity:1} }
+
+.wrong-row {
+  font-size:.85rem; color:#888;
+  min-height:22px;
+}
+.wrong-letter { color:#e74c3c; font-weight:700; margin:0 2px; }
+
+/* ── LETTER GRID ── */
+#letterGrid {
+  display:flex; flex-wrap:wrap;
+  justify-content:center;
+  gap:6px;
+  max-width:420px;
+  margin:0 auto;
+}
+.lbtn {
+  width:44px; height:44px;
+  border-radius:9px;
+  background:rgba(255,255,255,.09);
+  border:1px solid rgba(255,255,255,.15);
+  color:#fff; font-size:1rem; font-weight:700;
+  cursor:pointer;
+  transition:background .1s, transform .1s, opacity .2s;
+  display:flex; align-items:center; justify-content:center;
+}
+.lbtn:hover:not([disabled]) { background:rgba(255,255,255,.22); transform:translateY(-2px); }
+.lbtn:active:not([disabled]) { transform:translateY(0); }
+.lbtn[disabled] { opacity:.22; cursor:default; pointer-events:none; }
+.lbtn.hit  { background:rgba(46,204,113,.25);  border-color:#2ecc71; color:#2ecc71; }
+.lbtn.miss { background:rgba(231,76,60,.2);    border-color:#e74c3c; color:#e74c3c; }
+
+/* ── ROUND ── */
+.round-box {
+  background:rgba(255,255,255,.05); border-radius:14px;
+  padding:20px; max-width:420px; margin:16px auto;
+}
+.winner-big { font-size:1.9rem; font-weight:900; margin:6px 0; }
+.scores-grid { display:flex; gap:24px; justify-content:center; margin:12px 0; }
+.sc-col { text-align:center; }
+.sc-num { font-size:2.5rem; font-weight:900; line-height:1; }
+.sc-lbl { font-size:.8rem; color:#888; }
+.revealed-word {
+  font-size:1.4rem; font-weight:700;
+  letter-spacing:4px; color:#f39c12;
+  margin-top:8px;
+}
+
+/* ── VICTORY ── */
+.vic-emoji { font-size:5rem; animation:bounce .6s ease-in-out infinite alternate; }
+@keyframes bounce { from{transform:translateY(0)} to{transform:translateY(-14px)} }
+.vic-title { font-size:clamp(2rem,6vw,3.5rem); font-weight:900; margin:8px 0; animation:glow .8s ease-in-out infinite alternate; }
+@keyframes glow { from{text-shadow:0 0 10px currentColor} to{text-shadow:0 0 30px currentColor,0 0 60px currentColor} }
+
+/* ── SHAKE ANIMATION ── */
+@keyframes shake {
+  0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-8px)} 40%,80%{transform:translateX(8px)}
+}
+.shake { animation:shake .4s ease; }
+
+.confetti { position:fixed; pointer-events:none; border-radius:3px; animation:cfall linear forwards; }
+@keyframes cfall { 0%{opacity:1;transform:translateY(-20px) rotate(0)} 100%{opacity:0;transform:translateY(110vh) rotate(720deg)} }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- MENU -->
+  <div id="menuScreen" class="screen active">
+    <div class="main-title">🎯 AHORCADO</div>
+    <div class="subtitle">¡Adivina la palabra — Rojo vs Azul!</div>
+    <div class="teams-row">
+      <div class="team-card rojo">
+        <div class="card-title">⚡ Equipo Rojo</div>
+        <div class="big-score" id="aScoreR" style="color:#e74c3c">0</div>
+        <div class="prog-track"><div class="prog-fill" id="aBarR" style="width:0%"></div></div>
+        <div class="prog-label" id="aPctR">0% completado</div>
+      </div>
+      <div class="team-card azul">
+        <div class="card-title">💧 Equipo Azul</div>
+        <div class="big-score" id="aScoreA" style="color:#3498db">0</div>
+        <div class="prog-track"><div class="prog-fill" id="aBarA" style="width:0%"></div></div>
+        <div class="prog-label" id="aPctA">0% completado</div>
+      </div>
+    </div>
+    <button class="btn btn-play" onclick="goPickFirst()">¡JUGAR!</button>
+    <br><br>
+    <button class="btn btn-ghost" onclick="doReset()">Reiniciar progreso</button>
+    <div style="margin-top:12px;font-size:.8rem;color:#444">
+      Meta: <strong id="aTarget">5</strong> rondas ganadas &nbsp;·&nbsp;
+      <a href="index.html" style="color:#666;text-decoration:none">← Grito Loco</a> &nbsp;·&nbsp;
+      <a href="memoria.html" style="color:#666;text-decoration:none">🧠 Memorice</a>
+    </div>
+  </div>
+
+  <!-- PICK FIRST -->
+  <div id="pickScreen" class="screen">
+    <div style="font-size:1.6rem;font-weight:700;margin-bottom:6px">¿Quién empieza?</div>
+    <div style="color:#8888aa;font-size:.9rem;margin-bottom:20px">El primer equipo que adivina una letra</div>
+    <div class="pick-cards">
+      <div class="pick-card rojo" onclick="startGame('rojo')">
+        <div class="pick-icon">🔴</div>
+        <div class="pick-name">ROJO</div>
+      </div>
+      <div class="pick-card azul" onclick="startGame('azul')">
+        <div class="pick-icon">🔵</div>
+        <div class="pick-name">AZUL</div>
+      </div>
+    </div>
+    <button class="btn btn-ghost" onclick="show('menuScreen')">← Volver</button>
+  </div>
+
+  <!-- GAME -->
+  <div id="gameScreen" class="screen">
+    <div class="game-header">
+      <div class="turn-pill">
+        <div class="turn-dot" id="turnDot"></div>
+        <span id="turnLbl">Turno: Rojo</span>
+      </div>
+      <div class="score-display">
+        <div class="score-item">
+          <span style="color:#e74c3c">🔴</span>
+          <span class="score-num" id="gScoreR" style="color:#e74c3c">0</span>
+        </div>
+        <div class="score-item">
+          <span style="color:#3498db">🔵</span>
+          <span class="score-num" id="gScoreA" style="color:#3498db">0</span>
+        </div>
+      </div>
+      <div class="errors-badge" id="errorsBadge">❌ 0 / 6</div>
+    </div>
+
+    <div class="game-main">
+      <canvas id="gallowsCanvas" width="200" height="240"></canvas>
+      <div class="word-panel">
+        <div class="hint-pill" id="hintPill">🐘 Animal</div>
+        <div class="word-display" id="wordDisplay"></div>
+        <div class="wrong-row" id="wrongRow">Letras incorrectas: —</div>
+      </div>
+    </div>
+
+    <div id="letterGrid"></div>
+  </div>
+
+  <!-- ROUND RESULT -->
+  <div id="roundScreen" class="screen">
+    <div id="rndTag" style="font-size:1rem;color:#aaa;margin-bottom:4px"></div>
+    <div class="winner-big" id="rndWinner"></div>
+    <div class="round-box">
+      <div class="scores-grid">
+        <div class="sc-col"><div class="sc-num" style="color:#e74c3c" id="rndR">0</div><div class="sc-lbl">🔴 Rojo</div></div>
+        <div class="sc-col"><div class="sc-num" style="color:#3498db" id="rndA">0</div><div class="sc-lbl">🔵 Azul</div></div>
+      </div>
+      <div class="revealed-word" id="rndWord"></div>
+      <div id="rndWinsLine" style="font-size:.85rem;color:#666;margin-top:10px"></div>
+    </div>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:16px">
+      <button class="btn btn-play" onclick="goPickFirst()">Siguiente palabra</button>
+      <button class="btn btn-ghost" onclick="show('menuScreen');refreshMenu()">Menú</button>
+    </div>
+  </div>
+
+  <!-- VICTORY -->
+  <div id="victoryScreen" class="screen">
+    <div class="vic-emoji">🏆</div>
+    <div class="vic-title" id="vicTitle"></div>
+    <div style="font-size:1.3rem;color:#f39c12;margin:8px 0">¡Ganó el campeonato!</div>
+    <div style="font-size:.9rem;color:#888;margin-bottom:24px">¡Felicitaciones a todo el equipo!</div>
+    <button class="btn btn-play" onclick="doReset();show('menuScreen');refreshMenu()">Jugar de nuevo</button>
+  </div>
+
+</div>
+<script>
+// ══ WORDS ═══════════════════════════════════
+const WORDS = [
+  { w:'ELEFANTE',    hint:'Animal',     icon:'🐘' },
+  { w:'MARIPOSA',    hint:'Animal',     icon:'🦋' },
+  { w:'COCODRILO',   hint:'Animal',     icon:'🐊' },
+  { w:'TIBURON',     hint:'Animal',     icon:'🦈' },
+  { w:'PINGUINO',    hint:'Animal',     icon:'🐧' },
+  { w:'JIRAFA',      hint:'Animal',     icon:'🦒' },
+  { w:'TORTUGA',     hint:'Animal',     icon:'🐢' },
+  { w:'DINOSAURIO',  hint:'Animal',     icon:'🦕' },
+  { w:'DRAGON',      hint:'Animal',     icon:'🐉' },
+  { w:'MURCIELAGO',  hint:'Animal',     icon:'🦇' },
+  { w:'PULPO',       hint:'Animal',     icon:'🐙' },
+  { w:'CANGURO',     hint:'Animal',     icon:'🦘' },
+  { w:'SANDIA',      hint:'Fruta',      icon:'🍉' },
+  { w:'PLATANO',     hint:'Fruta',      icon:'🍌' },
+  { w:'FRUTILLA',    hint:'Fruta',      icon:'🍓' },
+  { w:'NARANJA',     hint:'Fruta',      icon:'🍊' },
+  { w:'CASTILLO',    hint:'Lugar',      icon:'🏰' },
+  { w:'VOLCAN',      hint:'Lugar',      icon:'🌋' },
+  { w:'DESIERTO',    hint:'Lugar',      icon:'🏜️' },
+  { w:'TELESCOPIO',  hint:'Objeto',     icon:'🔭' },
+  { w:'MOCHILA',     hint:'Objeto',     icon:'🎒' },
+  { w:'PARAGUAS',    hint:'Objeto',     icon:'☂️' },
+  { w:'COHETE',      hint:'Objeto',     icon:'🚀' },
+  { w:'SUBMARINO',   hint:'Objeto',     icon:'🚢' },
+  { w:'PIRATA',      hint:'Personaje',  icon:'🏴‍☠️' },
+  { w:'VAMPIRO',     hint:'Personaje',  icon:'🧛' },
+  { w:'FANTASMA',    hint:'Personaje',  icon:'👻' },
+  { w:'ROBOT',       hint:'Objeto',     icon:'🤖' },
+  { w:'PRINCESA',    hint:'Personaje',  icon:'👸' },
+  { w:'BRUJA',       hint:'Personaje',  icon:'🧙‍♀️' },
+];
+
+const ALPHABET = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ'.split('');
+const MAX_ERRORS = 6;
+const WIN_ROUNDS = 5;
+
+// ══ STORAGE ═════════════════════════════════
+const ak = t => `ahorcado_wins_${t}`;
+function getWins(t)  { return parseInt(localStorage.getItem(ak(t)) || '0'); }
+function addWin(t)   { const w = getWins(t)+1; localStorage.setItem(ak(t), w); return w; }
+function resetAll()  { ['rojo','azul'].forEach(t => localStorage.removeItem(ak(t))); }
+function pct(w)      { return Math.min(100, Math.round(w / WIN_ROUNDS * 100)); }
+
+// ══ NAVIGATION ══════════════════════════════
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function refreshMenu() {
+  ['rojo','azul'].forEach(t => {
+    const w = getWins(t), p = pct(w);
+    const u = t === 'rojo' ? 'R' : 'A';
+    document.getElementById('aScore'+u).textContent = w;
+    document.getElementById('aBar'+u).style.width   = p + '%';
+    document.getElementById('aPct'+u).textContent   = p + '% completado';
+  });
+  document.getElementById('aTarget').textContent = WIN_ROUNDS;
+}
+function goPickFirst() { show('pickScreen'); }
+function doReset() {
+  if (confirm('¿Reiniciar el progreso del Ahorcado?')) { resetAll(); refreshMenu(); }
+}
+
+// ══ GAME STATE ══════════════════════════════
+let currentWord   = null;   // { w, hint, icon }
+let currentTurn   = 'rojo';
+let guessed       = new Set(); // letters already clicked
+let wrongCount    = 0;
+let roundScores   = { rojo:0, azul:0 };
+let wrongLetters  = [];
+let usedWords     = new Set();
+
+// ══ GAME START ══════════════════════════════
+function startGame(firstTeam) {
+  currentTurn  = firstTeam;
+  roundScores  = { rojo:0, azul:0 };
+  guessed      = new Set();
+  wrongCount   = 0;
+  wrongLetters = [];
+
+  // Pick a word not recently used
+  const available = WORDS.filter(w => !usedWords.has(w.w));
+  if (available.length === 0) usedWords.clear();
+  const pool = available.length > 0 ? available : WORDS;
+  currentWord = pool[Math.floor(Math.random() * pool.length)];
+  usedWords.add(currentWord.w);
+
+  buildLetterGrid();
+  renderWord();
+  updateHUD();
+  renderGallows();
+  show('gameScreen');
+}
+
+// ══ RENDER HELPERS ══════════════════════════
+function renderWord() {
+  const container = document.getElementById('wordDisplay');
+  container.innerHTML = '';
+  for (const ch of currentWord.w) {
+    const tile = document.createElement('span');
+    if (guessed.has(ch)) {
+      tile.className = 'tile revealed ' + currentTurn;
+      tile.textContent = ch;
+    } else {
+      tile.className = 'tile';
+      tile.textContent = '';
+    }
+    container.appendChild(tile);
+  }
+  document.getElementById('hintPill').textContent = currentWord.icon + ' ' + currentWord.hint;
+}
+
+function buildLetterGrid() {
+  const grid = document.getElementById('letterGrid');
+  grid.innerHTML = '';
+  ALPHABET.forEach(letter => {
+    const btn = document.createElement('button');
+    btn.className = 'lbtn';
+    btn.textContent = letter;
+    btn.id = 'lbtn_' + letter;
+    btn.onclick = () => onLetter(letter);
+    grid.appendChild(btn);
+  });
+}
+
+function updateHUD() {
+  const isR = currentTurn === 'rojo';
+  const clr = isR ? '#e74c3c' : '#3498db';
+  document.getElementById('turnDot').style.background = clr;
+  document.getElementById('turnLbl').textContent      = 'Turno: ' + (isR ? 'Rojo 🔴' : 'Azul 🔵');
+  document.getElementById('gScoreR').textContent      = roundScores.rojo;
+  document.getElementById('gScoreA').textContent      = roundScores.azul;
+  document.getElementById('errorsBadge').textContent  = '❌ ' + wrongCount + ' / ' + MAX_ERRORS;
+  document.getElementById('errorsBadge').style.color  = wrongCount >= 4 ? '#e74c3c' : '#888';
+
+  // wrong letters line
+  const row = document.getElementById('wrongRow');
+  if (wrongLetters.length === 0) {
+    row.textContent = 'Letras incorrectas: —';
+  } else {
+    row.innerHTML = 'Letras incorrectas: ' +
+      wrongLetters.map(l => `<span class="wrong-letter">${l}</span>`).join(' ');
+  }
+}
+
+// ══ LETTER CLICK ════════════════════════════
+function onLetter(letter) {
+  if (guessed.has(letter)) return;
+  guessed.add(letter);
+
+  const btn = document.getElementById('lbtn_' + letter);
+  btn.disabled = true;
+
+  const inWord = currentWord.w.includes(letter);
+  btn.classList.add(inWord ? 'hit' : 'miss');
+
+  if (inWord) {
+    // mark tiles with current team color
+    roundScores[currentTurn] += (currentWord.w.split('').filter(c => c === letter).length);
+    renderWord();
+
+    // Check if word complete
+    const allRevealed = [...currentWord.w].every(c => guessed.has(c));
+    if (allRevealed) {
+      updateHUD();
+      setTimeout(() => endRound(true), 600);
+      return;
+    }
+    // Keep turn on correct guess
+    updateHUD();
+  } else {
+    wrongCount++;
+    wrongLetters.push(letter);
+    renderGallows();
+    updateHUD();
+    shakeCanvas();
+
+    if (wrongCount >= MAX_ERRORS) {
+      setTimeout(() => endRound(false), 700);
+      return;
+    }
+    // Switch turn on wrong guess
+    currentTurn = currentTurn === 'rojo' ? 'azul' : 'rojo';
+    updateHUD();
+  }
+}
+
+function shakeCanvas() {
+  const cv = document.getElementById('gallowsCanvas');
+  cv.classList.remove('shake');
+  void cv.offsetWidth;
+  cv.classList.add('shake');
+}
+
+// ══ HANGMAN DRAWING ═════════════════════════
+function renderGallows() {
+  const cv  = document.getElementById('gallowsCanvas');
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // gallows
+  ctx.strokeStyle = 'rgba(255,255,255,.5)';
+  ctx.lineWidth   = 5;
+  ctx.lineCap     = 'round';
+
+  // base
+  ctx.beginPath(); ctx.moveTo(14, H-10); ctx.lineTo(W-14, H-10); ctx.stroke();
+  // pole
+  ctx.beginPath(); ctx.moveTo(46, H-10); ctx.lineTo(46, 16); ctx.stroke();
+  // beam
+  ctx.beginPath(); ctx.moveTo(46, 16); ctx.lineTo(W-34, 16); ctx.stroke();
+  // brace
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(46, 52); ctx.lineTo(82, 16); ctx.stroke();
+  // rope
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(255,255,255,.4)';
+  ctx.beginPath(); ctx.moveTo(W-34, 16); ctx.lineTo(W-34, 46); ctx.stroke();
+
+  if (wrongCount === 0) return;
+
+  const cx    = W - 34;
+  const headR = 20;
+  const headY = 46 + headR;
+  const bodyT = headY + headR;
+  const bodyB = bodyT + 60;
+
+  const isR  = currentTurn === 'rojo';
+  const clrA = wrongCount >= MAX_ERRORS ? '#636e72' : (isR ? '#e74c3c' : '#3498db');
+  const clrB = wrongCount >= MAX_ERRORS ? '#636e72' : (isR ? '#ff6b6b' : '#74b9ff');
+
+  ctx.lineWidth = 4; ctx.lineCap = 'round';
+
+  // HEAD
+  if (wrongCount >= 1) {
+    ctx.strokeStyle = clrA;
+    ctx.beginPath(); ctx.arc(cx, headY, headR, 0, Math.PI*2); ctx.stroke();
+    // face
+    if (wrongCount < MAX_ERRORS) {
+      ctx.fillStyle = clrB;
+      ctx.beginPath(); ctx.arc(cx-7, headY-4, 3, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx+7, headY-4, 3, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = clrB; ctx.lineWidth = 2.5;
+      if (wrongCount <= 3) {
+        ctx.beginPath(); ctx.arc(cx, headY+6, 6, 0, Math.PI); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.arc(cx, headY+10, 6, Math.PI, 0); ctx.stroke();
+      }
+    }
+  }
+  // BODY
+  if (wrongCount >= 2) {
+    ctx.strokeStyle = clrA; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(cx, bodyT); ctx.lineTo(cx, bodyB); ctx.stroke();
+  }
+  // LEFT ARM
+  if (wrongCount >= 3) {
+    ctx.beginPath(); ctx.moveTo(cx, bodyT+20); ctx.lineTo(cx-32, bodyT+52); ctx.stroke();
+  }
+  // RIGHT ARM
+  if (wrongCount >= 4) {
+    ctx.beginPath(); ctx.moveTo(cx, bodyT+20); ctx.lineTo(cx+32, bodyT+52); ctx.stroke();
+  }
+  // LEFT LEG
+  if (wrongCount >= 5) {
+    ctx.beginPath(); ctx.moveTo(cx, bodyB); ctx.lineTo(cx-28, bodyB+44); ctx.stroke();
+  }
+  // RIGHT LEG + death
+  if (wrongCount >= 6) {
+    ctx.beginPath(); ctx.moveTo(cx, bodyB); ctx.lineTo(cx+28, bodyB+44); ctx.stroke();
+    // X eyes
+    ctx.strokeStyle = '#e74c3c'; ctx.lineWidth = 2.5;
+    for (const [ex, ey] of [[cx-7, headY-4],[cx+7, headY-4]]) {
+      ctx.beginPath(); ctx.moveTo(ex-5,ey-5); ctx.lineTo(ex+5,ey+5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ex+5,ey-5); ctx.lineTo(ex-5,ey+5); ctx.stroke();
+    }
+  }
+}
+
+// ══ END ROUND ═══════════════════════════════
+function endRound(wordSolved) {
+  // disable all buttons
+  document.querySelectorAll('.lbtn').forEach(b => b.disabled = true);
+
+  const { rojo, azul } = roundScores;
+  const tie    = rojo === azul;
+  const winner = rojo > azul ? 'rojo' : azul > rojo ? 'azul' : null;
+
+  const wins = { rojo: getWins('rojo'), azul: getWins('azul') };
+  if (winner) wins[winner] = addWin(winner);
+
+  document.getElementById('rndR').textContent = rojo;
+  document.getElementById('rndA').textContent = azul;
+  document.getElementById('rndWord').textContent = currentWord.w;
+  document.getElementById('rndWinsLine').textContent =
+    `Victorias: Rojo ${wins.rojo} · Azul ${wins.azul}  (meta: ${WIN_ROUNDS})`;
+
+  if (!wordSolved) {
+    document.getElementById('rndTag').textContent    = '💀 ¡El ahorcado murió!';
+    document.getElementById('rndWinner').textContent = 'Nadie gana esta ronda';
+    document.getElementById('rndWinner').style.color = '#888';
+  } else if (tie) {
+    document.getElementById('rndTag').textContent    = '¡Palabra adivinada!';
+    document.getElementById('rndWinner').textContent = '🤝 Empate';
+    document.getElementById('rndWinner').style.color = '#f39c12';
+  } else {
+    const clr  = winner === 'rojo' ? '#e74c3c' : '#3498db';
+    const name = winner === 'rojo' ? '🔴 Equipo Rojo' : '🔵 Equipo Azul';
+    document.getElementById('rndTag').textContent    = '¡Palabra adivinada!';
+    document.getElementById('rndWinner').textContent = name;
+    document.getElementById('rndWinner').style.color = clr;
+  }
+
+  refreshMenu();
+  show('roundScreen');
+  if (winner && wins[winner] >= WIN_ROUNDS) setTimeout(() => showVictory(winner), 1200);
+}
+
+// ══ VICTORY ═════════════════════════════════
+function showVictory(team) {
+  const clr  = team === 'rojo' ? '#e74c3c' : '#3498db';
+  const name = team === 'rojo' ? '🔴 EQUIPO ROJO 🔴' : '🔵 EQUIPO AZUL 🔵';
+  document.getElementById('vicTitle').textContent = name;
+  document.getElementById('vicTitle').style.color = clr;
+  show('victoryScreen');
+  launchConfetti(clr);
+}
+
+function launchConfetti(clr) {
+  const colors = [clr, '#f39c12', '#ffd93d', '#fff'];
+  for (let i = 0; i < 80; i++) {
+    setTimeout(() => {
+      const el = document.createElement('div');
+      el.className = 'confetti';
+      const sz = 6 + Math.random()*10;
+      el.style.cssText = [
+        `width:${sz}px`,`height:${sz*1.6}px`,
+        `background:${colors[Math.floor(Math.random()*colors.length)]}`,
+        `left:${Math.random()*100}vw`,`top:-20px`,
+        `animation-duration:${1.5+Math.random()*2}s`,
+        `animation-delay:${Math.random()*0.3}s`
+      ].join(';');
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }, i * 30);
+  }
+}
+
+// ══ INIT ════════════════════════════════════
+refreshMenu();
+</script>
+</body>
+</html>

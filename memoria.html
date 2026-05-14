@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧠 Memorice Memes</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background:#0d0d1e;
+  font-family:'Segoe UI',Arial,sans-serif;
+  color:#fff;
+  min-height:100vh;
+  display:flex; align-items:center; justify-content:center;
+  padding:16px;
+}
+#app { width:100%; max-width:900px; text-align:center; }
+.screen { display:none; animation:fadeIn .3s ease; }
+.screen.active { display:block; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+
+.main-title {
+  font-size:clamp(2rem,6vw,3.5rem); font-weight:900;
+  background:linear-gradient(135deg,#ffd93d,#ff6b6b,#6bcbff);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+  margin-bottom:4px;
+}
+.subtitle { color:#8888aa; font-size:.95rem; margin-bottom:20px; }
+
+.teams-row { display:flex; gap:16px; justify-content:center; flex-wrap:wrap; margin-bottom:20px; }
+.team-card { background:rgba(255,255,255,.04); border-radius:18px; padding:18px 24px; min-width:190px; border:2px solid; flex:1; max-width:250px; }
+.team-card.rojo { border-color:#e74c3c; }
+.team-card.azul { border-color:#3498db; }
+.card-title { font-size:1.2rem; font-weight:700; margin-bottom:4px; }
+.team-card.rojo .card-title { color:#e74c3c; }
+.team-card.azul .card-title { color:#3498db; }
+.big-score { font-size:2.5rem; font-weight:900; }
+.prog-track { background:rgba(255,255,255,.1); border-radius:99px; height:10px; overflow:hidden; margin:6px 0 4px; }
+.prog-fill { height:100%; border-radius:99px; transition:width .6s; }
+.team-card.rojo .prog-fill { background:linear-gradient(90deg,#c0392b,#ff6b6b); }
+.team-card.azul .prog-fill { background:linear-gradient(90deg,#2980b9,#74b9ff); }
+.prog-label { font-size:.8rem; color:#aaa; }
+
+.btn { border:none; border-radius:12px; padding:12px 28px; font-size:1rem; font-weight:700; cursor:pointer; transition:transform .15s,box-shadow .15s; text-transform:uppercase; letter-spacing:1px; }
+.btn:hover { transform:translateY(-2px); box-shadow:0 8px 20px rgba(0,0,0,.35); }
+.btn-play  { background:linear-gradient(135deg,#f39c12,#e67e22); color:#fff; }
+.btn-ghost { background:rgba(255,255,255,.08); color:#ccc; font-size:.85rem; padding:8px 18px; }
+
+.pick-cards { display:flex; gap:20px; justify-content:center; flex-wrap:wrap; margin:20px 0; }
+.pick-card  { background:rgba(255,255,255,.04); border-radius:18px; padding:24px 32px; cursor:pointer; transition:all .25s; border:3px solid; flex:1; max-width:200px; }
+.pick-card.rojo { border-color:#e74c3c; }
+.pick-card.rojo:hover { background:rgba(231,76,60,.18); transform:scale(1.07); }
+.pick-card.azul { border-color:#3498db; }
+.pick-card.azul:hover { background:rgba(52,152,219,.18); transform:scale(1.07); }
+.pick-icon { font-size:4rem; margin-bottom:8px; }
+.pick-name { font-size:1.5rem; font-weight:800; }
+.pick-card.rojo .pick-name { color:#e74c3c; }
+.pick-card.azul .pick-name { color:#3498db; }
+
+.game-header {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:12px; padding:0 4px; flex-wrap:wrap; gap:8px;
+  max-width:720px; margin-left:auto; margin-right:auto;
+}
+.turn-pill {
+  display:flex; align-items:center; gap:8px;
+  font-size:1rem; font-weight:700;
+  padding:8px 16px; border-radius:99px;
+  background:rgba(255,255,255,.07);
+  transition:background .3s;
+}
+.turn-dot { width:12px; height:12px; border-radius:50%; transition:background .3s; }
+.score-display { display:flex; gap:16px; }
+.score-item { display:flex; align-items:center; gap:6px; font-size:.95rem; font-weight:700; }
+.score-num { font-size:1.5rem; font-weight:900; }
+.pairs-left { font-size:.85rem; color:#666; }
+
+#cardGrid {
+  display:grid;
+  grid-template-columns:repeat(4, 1fr);
+  gap:10px;
+  max-width:720px;
+  margin:0 auto;
+}
+
+.card { aspect-ratio:1; perspective:700px; cursor:pointer; }
+.card-inner {
+  width:100%; height:100%; position:relative;
+  transform-style:preserve-3d;
+  transition:transform .45s cubic-bezier(.4,0,.2,1);
+}
+.card.flipped .card-inner,
+.card.matched .card-inner { transform:rotateY(180deg); }
+.card:hover:not(.flipped):not(.matched) .card-inner { transform:scale(1.05); }
+
+.card-face {
+  position:absolute; width:100%; height:100%;
+  backface-visibility:hidden;
+  border-radius:14px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  overflow:hidden;
+}
+.card-back {
+  background:linear-gradient(135deg,#1a1a3e,#16213e);
+  border:2px solid rgba(255,255,255,.08);
+}
+.back-num {
+  font-size:clamp(1.6rem, 4.5vw, 2.4rem);
+  font-weight:900;
+  color:rgba(255,255,255,.75);
+  text-shadow:0 2px 8px rgba(0,0,0,.6);
+  user-select:none;
+  line-height:1;
+}
+.card-front {
+  transform:rotateY(180deg);
+  border:2px solid rgba(255,255,255,.15);
+}
+.card-front canvas { display:block; width:75%; height:75%; flex-shrink:0; }
+.meme-label {
+  font-size:.6rem; font-weight:700; text-transform:uppercase;
+  letter-spacing:.5px; color:rgba(255,255,255,.85);
+  margin-top:4px; text-shadow:0 1px 3px rgba(0,0,0,.7);
+  padding:0 4px; text-align:center;
+}
+.card.matched .card-front { border-color:#f39c12; box-shadow:0 0 14px rgba(243,156,18,.5); }
+.card.matched .card-front::after {
+  content:'✓'; position:absolute; top:5px; right:8px;
+  font-size:1rem; color:#f39c12;
+}
+
+.round-box {
+  background:rgba(255,255,255,.05); border-radius:14px;
+  padding:20px; max-width:400px; margin:16px auto;
+}
+.winner-big { font-size:1.9rem; font-weight:900; margin:6px 0; }
+.scores-grid { display:flex; gap:24px; justify-content:center; margin:12px 0; }
+.sc-col { text-align:center; }
+.sc-num { font-size:2.5rem; font-weight:900; line-height:1; }
+.sc-lbl { font-size:.8rem; color:#888; }
+
+.vic-emoji { font-size:5rem; animation:bounce .6s ease-in-out infinite alternate; }
+@keyframes bounce { from{transform:translateY(0)} to{transform:translateY(-14px)} }
+.vic-title { font-size:clamp(2rem,6vw,3.5rem); font-weight:900; margin:8px 0; animation:glow .8s ease-in-out infinite alternate; }
+@keyframes glow { from{text-shadow:0 0 10px currentColor} to{text-shadow:0 0 30px currentColor,0 0 60px currentColor} }
+
+.confetti { position:fixed; pointer-events:none; border-radius:3px; animation:cfall linear forwards; }
+@keyframes cfall { 0%{opacity:1;transform:translateY(-20px) rotate(0)} 100%{opacity:0;transform:translateY(110vh) rotate(720deg)} }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- MENU -->
+  <div id="menuScreen" class="screen active">
+    <div class="main-title">🧠 MEMORICE MEMES</div>
+    <div class="subtitle">¡Encuentra las parejas — Rojo vs Azul!</div>
+    <div class="teams-row">
+      <div class="team-card rojo">
+        <div class="card-title">⚡ Equipo Rojo</div>
+        <div class="big-score" id="mScoreR" style="color:#e74c3c">0</div>
+        <div class="prog-track"><div class="prog-fill" id="mBarR" style="width:0%"></div></div>
+        <div class="prog-label" id="mPctR">0% completado</div>
+      </div>
+      <div class="team-card azul">
+        <div class="card-title">💧 Equipo Azul</div>
+        <div class="big-score" id="mScoreA" style="color:#3498db">0</div>
+        <div class="prog-track"><div class="prog-fill" id="mBarA" style="width:0%"></div></div>
+        <div class="prog-label" id="mPctA">0% completado</div>
+      </div>
+    </div>
+    <button class="btn btn-play" onclick="goPickFirst()">¡JUGAR!</button>
+    <br><br>
+    <button class="btn btn-ghost" onclick="doReset()">Reiniciar progreso</button>
+    <div style="margin-top:12px;font-size:.8rem;color:#444">
+      Meta: <strong id="mTarget">5</strong> rondas ganadas &nbsp;·&nbsp;
+      <a href="index.html" style="color:#666;text-decoration:none">← Grito Loco</a> &nbsp;·&nbsp;
+      <a href="ahorcado.html" style="color:#666;text-decoration:none">🎯 Ahorcado →</a>
+    </div>
+  </div>
+
+  <!-- PICK FIRST -->
+  <div id="pickScreen" class="screen">
+    <div style="font-size:1.6rem;font-weight:700;margin-bottom:6px">¿Quién empieza?</div>
+    <div style="color:#8888aa;font-size:.9rem;margin-bottom:20px">El equipo que voltea primero las cartas</div>
+    <div class="pick-cards">
+      <div class="pick-card rojo" onclick="startGame('rojo')">
+        <div class="pick-icon">🔴</div>
+        <div class="pick-name">ROJO</div>
+      </div>
+      <div class="pick-card azul" onclick="startGame('azul')">
+        <div class="pick-icon">🔵</div>
+        <div class="pick-name">AZUL</div>
+      </div>
+    </div>
+    <button class="btn btn-ghost" onclick="show('menuScreen')">← Volver</button>
+  </div>
+
+  <!-- GAME -->
+  <div id="gameScreen" class="screen">
+    <div class="game-header">
+      <div class="turn-pill">
+        <div class="turn-dot" id="turnDot"></div>
+        <span id="turnLbl">Turno: Rojo</span>
+      </div>
+      <div class="score-display">
+        <div class="score-item">
+          <span style="color:#e74c3c">🔴</span>
+          <span class="score-num" id="scoreR" style="color:#e74c3c">0</span>
+        </div>
+        <div class="score-item">
+          <span style="color:#3498db">🔵</span>
+          <span class="score-num" id="scoreA" style="color:#3498db">0</span>
+        </div>
+      </div>
+      <div class="pairs-left" id="pairsLeft">8 parejas</div>
+    </div>
+    <div id="cardGrid"></div>
+  </div>
+
+  <!-- ROUND RESULT -->
+  <div id="roundScreen" class="screen">
+    <div id="rndTag" style="font-size:1rem;color:#aaa;margin-bottom:4px"></div>
+    <div class="winner-big" id="rndWinner"></div>
+    <div class="round-box">
+      <div class="scores-grid">
+        <div class="sc-col"><div class="sc-num" style="color:#e74c3c" id="rndR">0</div><div class="sc-lbl">🔴 Rojo</div></div>
+        <div class="sc-col"><div class="sc-num" style="color:#3498db" id="rndA">0</div><div class="sc-lbl">🔵 Azul</div></div>
+      </div>
+      <div id="rndWinsLine" style="font-size:.85rem;color:#666;margin-top:8px"></div>
+    </div>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:16px">
+      <button class="btn btn-play" onclick="goPickFirst()">Otra ronda</button>
+      <button class="btn btn-ghost" onclick="show('menuScreen');refreshMenu()">Menú</button>
+    </div>
+  </div>
+
+  <!-- VICTORY -->
+  <div id="victoryScreen" class="screen">
+    <div class="vic-emoji">🏆</div>
+    <div class="vic-title" id="vicTitle"></div>
+    <div style="font-size:1.3rem;color:#f39c12;margin:8px 0">¡Ganó el campeonato!</div>
+    <div style="font-size:.9rem;color:#888;margin-bottom:24px">¡Felicitaciones a todo el equipo!</div>
+    <button class="btn btn-play" onclick="doReset();show('menuScreen');refreshMenu()">Jugar de nuevo</button>
+  </div>
+
+</div>
+<script>
+// ══ CONFIG ══════════════════════════════════
+const WIN_ROUNDS = 5;
+
+// ══ CANVAS HELPERS ══════════════════════════
+function rr(ctx, x, y, w, h, r) {
+  r = Math.min(r, w/2, h/2);
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.lineTo(x+w-r, y);
+  ctx.quadraticCurveTo(x+w, y, x+w, y+r);
+  ctx.lineTo(x+w, y+h-r);
+  ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+  ctx.lineTo(x+r, y+h);
+  ctx.quadraticCurveTo(x, y+h, x, y+h-r);
+  ctx.lineTo(x, y+r);
+  ctx.quadraticCurveTo(x, y, x+r, y);
+  ctx.closePath();
+}
+
+// ══ MEME DRAW FUNCTIONS ══════════════════════
+// Each takes (ctx, S) where S = canvas side length
+
+function drawMoai(ctx, S) {
+  const cx = S/2, cy = S/2;
+  ctx.fillStyle = '#bdc3c7';
+  rr(ctx, cx-S*.28, cy-S*.43, S*.56, S*.76, S*.07); ctx.fill();
+  ctx.fillStyle = '#95a5a6';
+  rr(ctx, cx+S*.12, cy-S*.43, S*.16, S*.76, [0,S*.07,S*.07,0]); ctx.fill();
+  // brow ridge
+  ctx.fillStyle = '#7f8c8d';
+  rr(ctx, cx-S*.28, cy-S*.3, S*.56, S*.11, S*.03); ctx.fill();
+  // eyes
+  ctx.fillStyle = '#555';
+  ctx.beginPath(); ctx.ellipse(cx-S*.1, cy-S*.14, S*.065, S*.032, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx+S*.1, cy-S*.14, S*.065, S*.032, 0, 0, Math.PI*2); ctx.fill();
+  // nose
+  ctx.fillStyle = '#95a5a6';
+  ctx.beginPath(); ctx.moveTo(cx, cy-S*.08); ctx.lineTo(cx-S*.1, cy+S*.1); ctx.lineTo(cx+S*.1, cy+S*.1); ctx.closePath(); ctx.fill();
+  // mouth line
+  ctx.strokeStyle = '#555'; ctx.lineWidth = S*.024;
+  ctx.beginPath(); ctx.moveTo(cx-S*.08, cy+S*.19); ctx.lineTo(cx+S*.08, cy+S*.19); ctx.stroke();
+}
+
+function drawTroll(ctx, S) {
+  const cx = S/2, cy = S*.47;
+  // ears
+  ctx.fillStyle = '#f0b27a';
+  ctx.beginPath(); ctx.ellipse(cx-S*.38, cy, S*.1, S*.15, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx+S*.38, cy, S*.1, S*.15, 0, 0, Math.PI*2); ctx.fill();
+  // head
+  ctx.fillStyle = '#f5cba7';
+  ctx.beginPath(); ctx.arc(cx, cy, S*.38, 0, Math.PI*2); ctx.fill();
+  // eyebrows angled mischievously
+  ctx.strokeStyle = '#7d6608'; ctx.lineWidth = S*.035; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx-S*.22, cy-S*.18); ctx.lineTo(cx-S*.06, cy-S*.11); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx+S*.22, cy-S*.18); ctx.lineTo(cx+S*.06, cy-S*.11); ctx.stroke();
+  // small shifty eyes
+  ctx.fillStyle = '#222';
+  ctx.beginPath(); ctx.arc(cx-S*.12, cy-S*.05, S*.05, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx+S*.12, cy-S*.05, S*.05, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = 'white';
+  ctx.beginPath(); ctx.arc(cx-S*.09, cy-S*.08, S*.018, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx+S*.15, cy-S*.08, S*.018, 0, Math.PI*2); ctx.fill();
+  // big round nose
+  ctx.fillStyle = '#e59866';
+  ctx.beginPath(); ctx.arc(cx, cy+S*.03, S*.07, 0, Math.PI*2); ctx.fill();
+  // wide creepy grin
+  ctx.strokeStyle = '#555'; ctx.lineWidth = S*.028; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx-S*.3, cy+S*.07);
+  ctx.bezierCurveTo(cx-S*.18, cy+S*.32, cx+S*.18, cy+S*.32, cx+S*.3, cy+S*.07);
+  ctx.stroke();
+  // teeth
+  ctx.fillStyle = 'white';
+  for (let t = -2; t <= 2; t++) ctx.fillRect(cx+t*S*.085-S*.033, cy+S*.13, S*.065, S*.11);
+  ctx.strokeStyle = '#bbb'; ctx.lineWidth = S*.01;
+  for (let t = -1; t <= 2; t++) {
+    ctx.beginPath(); ctx.moveTo(cx-S*.3+t*S*.13, cy+S*.13); ctx.lineTo(cx-S*.3+t*S*.13, cy+S*.24); ctx.stroke();
+  }
+}
+
+function drawForever(ctx, S) {
+  const cx = S/2, cy = S*.46;
+  // oval head
+  ctx.fillStyle = '#f5cba7';
+  ctx.beginPath(); ctx.ellipse(cx, cy, S*.32, S*.43, 0, 0, Math.PI*2); ctx.fill();
+  // bushy brows - drooping outward (sad)
+  ctx.strokeStyle = '#7d6608'; ctx.lineWidth = S*.04; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx-S*.06, cy-S*.22); ctx.lineTo(cx-S*.26, cy-S*.18); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx+S*.06, cy-S*.22); ctx.lineTo(cx+S*.26, cy-S*.18); ctx.stroke();
+  // white eyes
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.ellipse(cx-S*.13, cy-S*.07, S*.1, S*.12, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx+S*.13, cy-S*.07, S*.1, S*.12, 0, 0, Math.PI*2); ctx.fill();
+  // blue irises
+  ctx.fillStyle = '#3498db';
+  ctx.beginPath(); ctx.arc(cx-S*.13, cy-S*.06, S*.07, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx+S*.13, cy-S*.06, S*.07, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#111';
+  ctx.beginPath(); ctx.arc(cx-S*.13, cy-S*.06, S*.04, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx+S*.13, cy-S*.06, S*.04, 0, Math.PI*2); ctx.fill();
+  // tears
+  ctx.fillStyle = '#5dade2';
+  ctx.beginPath(); ctx.ellipse(cx-S*.13, cy+S*.1, S*.024, S*.075, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx+S*.13, cy+S*.1, S*.024, S*.075, 0, 0, Math.PI*2); ctx.fill();
+  // big round nose
+  ctx.fillStyle = '#e59866';
+  ctx.beginPath(); ctx.arc(cx, cy+S*.07, S*.09, 0, Math.PI*2); ctx.fill();
+  // sad frown
+  ctx.strokeStyle = '#555'; ctx.lineWidth = S*.03; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx-S*.18, cy+S*.27);
+  ctx.bezierCurveTo(cx-S*.07, cy+S*.19, cx+S*.07, cy+S*.19, cx+S*.18, cy+S*.27);
+  ctx.stroke();
+}
+
+function drawDoge(ctx, S) {
+  const cx = S/2, cy = S*.47;
+  // floppy ears
+  ctx.fillStyle = '#d4a055';
+  ctx.beginPath(); ctx.ellipse(cx-S*.3, cy-S*.2, S*.13, S*.22, -0.4, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx+S*.3, cy-S*.2, S*.13, S*.22, 0.4, 0, Math.PI*2); ctx.fill();
+  // head
+  ctx.fillStyle = '#e8b86d';
+  ctx.beginPath(); ctx.arc(cx, cy, S*.38, 0, Math.PI*2); ctx.fill();
+  // forehead lighter patch
+  ctx.fillStyle = '#f5c77e';
+  ctx.beginPath(); ctx.ellipse(cx-S*.05, cy-S*.2, S*.18, S*.12, -0.2, 0, Math.PI*2); ctx.fill();
+  // snout
+  ctx.fillStyle = '#c9954c';
+  ctx.beginPath(); ctx.ellipse(cx, cy+S*.12, S*.2, S*.14, 0, 0, Math.PI*2); ctx.fill();
+  // eyes wide
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.ellipse(cx-S*.14, cy-S*.1, S*.09, S*.1, -0.2, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx+S*.14, cy-S*.1, S*.09, S*.1, 0.2, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#4a3728';
+  ctx.beginPath(); ctx.arc(cx-S*.14, cy-S*.1, S*.05, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx+S*.14, cy-S*.1, S*.05, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = 'white';
+  ctx.beginPath(); ctx.arc(cx-S*.11, cy-S*.13, S*.019, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx+S*.17, cy-S*.13, S*.019, 0, Math.PI*2); ctx.fill();
+  // nose
+  ctx.fillStyle = '#333';
+  ctx.beginPath(); ctx.ellipse(cx, cy+S*.07, S*.06, S*.04, 0, 0, Math.PI*2); ctx.fill();
+  // smile + tongue
+  ctx.strokeStyle = '#555'; ctx.lineWidth = S*.024; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx-S*.13, cy+S*.14); ctx.bezierCurveTo(cx-S*.04, cy+S*.22, cx+S*.04, cy+S*.22, cx+S*.13, cy+S*.14);
+  ctx.stroke();
+  ctx.fillStyle = '#e84393';
+  ctx.beginPath(); ctx.ellipse(cx, cy+S*.21, S*.07, S*.05, 0, 0, Math.PI*2); ctx.fill();
+}
+
+function drawRage(ctx, S) {
+  const cx = S/2, cy = S*.47;
+  ctx.fillStyle = '#e74c3c';
+  ctx.beginPath(); ctx.arc(cx, cy, S*.4, 0, Math.PI*2); ctx.fill();
+  // vein highlight
+  ctx.fillStyle = '#c0392b';
+  ctx.beginPath(); ctx.arc(cx+S*.14, cy+S*.14, S*.28, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#e74c3c';
+  ctx.beginPath(); ctx.arc(cx, cy, S*.35, 0, Math.PI*2); ctx.fill();
+  // thick angry brows
+  ctx.strokeStyle = '#111'; ctx.lineWidth = S*.06; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx-S*.31, cy-S*.26); ctx.lineTo(cx-S*.08, cy-S*.14); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx+S*.31, cy-S*.26); ctx.lineTo(cx+S*.08, cy-S*.14); ctx.stroke();
+  // dot eyes
+  ctx.fillStyle = '#111';
+  ctx.beginPath(); ctx.arc(cx-S*.14, cy-S*.04, S*.055, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx+S*.14, cy-S*.04, S*.055, 0, Math.PI*2); ctx.fill();
+  // wide screaming mouth
+  ctx.fillStyle = '#111';
+  ctx.beginPath(); ctx.ellipse(cx, cy+S*.19, S*.22, S*.14, 0, 0, Math.PI*2); ctx.fill();
+  // top teeth
+  ctx.fillStyle = 'white';
+  for (let t = -1; t <= 1; t++) ctx.fillRect(cx+t*S*.1-S*.04, cy+S*.07, S*.08, S*.09);
+  // bottom teeth
+  for (let t = -1; t <= 1; t++) ctx.fillRect(cx+t*S*.1-S*.04, cy+S*.25, S*.08, S*.08);
+}
+
+function drawCool(ctx, S) {
+  const cx = S/2, cy = S*.47;
+  ctx.fillStyle = '#f5cba7';
+  ctx.beginPath(); ctx.arc(cx, cy, S*.38, 0, Math.PI*2); ctx.fill();
+  // sunglasses - two dark lenses
+  ctx.fillStyle = '#1a1a2e';
+  rr(ctx, cx-S*.37, cy-S*.19, S*.3, S*.19, S*.04); ctx.fill();
+  rr(ctx, cx+S*.07, cy-S*.19, S*.3, S*.19, S*.04); ctx.fill();
+  // bridge
+  ctx.fillRect(cx-S*.07, cy-S*.15, S*.14, S*.05);
+  // arms of glasses
+  ctx.strokeStyle = '#1a1a2e'; ctx.lineWidth = S*.025; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx-S*.37, cy-S*.1); ctx.lineTo(cx-S*.42, cy-S*.04); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx+S*.37, cy-S*.1); ctx.lineTo(cx+S*.42, cy-S*.04); ctx.stroke();
+  // lens shine
+  ctx.fillStyle = 'rgba(255,255,255,.14)';
+  rr(ctx, cx-S*.34, cy-S*.16, S*.1, S*.1, S*.02); ctx.fill();
+  rr(ctx, cx+S*.1, cy-S*.16, S*.1, S*.1, S*.02); ctx.fill();
+  // smug thin smile
+  ctx.strokeStyle = '#555'; ctx.lineWidth = S*.028; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx-S*.1, cy+S*.19);
+  ctx.bezierCurveTo(cx, cy+S*.23, cx+S*.12, cy+S*.19, cx+S*.2, cy+S*.16);
+  ctx.stroke();
+  // nose
+  ctx.strokeStyle = '#d4a574'; ctx.lineWidth = S*.02;
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx-S*.04, cy+S*.1); ctx.lineTo(cx+S*.04, cy+S*.1); ctx.stroke();
+}
+
+function drawPepe(ctx, S) {
+  const cx = S/2, cy = S*.48;
+  // body hint
+  ctx.fillStyle = '#27ae60';
+  ctx.beginPath(); ctx.ellipse(cx, cy+S*.38, S*.3, S*.2, 0, 0, Math.PI*2); ctx.fill();
+  // head
+  ctx.fillStyle = '#7dce82';
+  ctx.beginPath(); ctx.arc(cx, cy, S*.4, 0, Math.PI*2); ctx.fill();
+  // lighter chin/lower face area
+  ctx.fillStyle = '#a8e6cf';
+  ctx.beginPath(); ctx.ellipse(cx, cy+S*.2, S*.28, S*.2, 0, 0, Math.PI*2); ctx.fill();
+  // signature wide lower lip
+  ctx.fillStyle = '#f5a623';
+  ctx.beginPath(); ctx.ellipse(cx, cy+S*.25, S*.22, S*.08, 0, 0, Math.PI*2); ctx.fill();
+  // half-lidded eyes - white
+  ctx.fillStyle = 'white';
+  ctx.beginPath(); ctx.ellipse(cx-S*.14, cy-S*.06, S*.1, S*.12, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx+S*.14, cy-S*.06, S*.1, S*.12, 0, 0, Math.PI*2); ctx.fill();
+  // heavy lids covering top half
+  ctx.fillStyle = '#7dce82';
+  ctx.beginPath(); ctx.ellipse(cx-S*.14, cy-S*.14, S*.12, S*.08, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx+S*.14, cy-S*.14, S*.12, S*.08, 0, 0, Math.PI*2); ctx.fill();
+  // pupils
+  ctx.fillStyle = '#222';
+  ctx.beginPath(); ctx.arc(cx-S*.14, cy-S*.03, S*.05, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx+S*.14, cy-S*.03, S*.05, 0, Math.PI*2); ctx.fill();
+  // thin mouth
+  ctx.strokeStyle = '#555'; ctx.lineWidth = S*.025; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx-S*.14, cy+S*.23); ctx.lineTo(cx+S*.14, cy+S*.23); ctx.stroke();
+}
+
+function drawSkull(ctx, S) {
+  const cx = S/2, cy = S*.44;
+  // skull shape
+  ctx.fillStyle = '#ecf0f1';
+  ctx.beginPath();
+  ctx.arc(cx, cy-S*.06, S*.34, Math.PI, 0);
+  ctx.lineTo(cx+S*.34, cy+S*.22);
+  ctx.bezierCurveTo(cx+S*.3, cy+S*.36, cx-S*.3, cy+S*.36, cx-S*.34, cy+S*.22);
+  ctx.closePath(); ctx.fill();
+  // shading
+  ctx.fillStyle = '#d5d8dc';
+  ctx.beginPath(); ctx.arc(cx+S*.12, cy-S*.12, S*.2, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#ecf0f1';
+  ctx.beginPath(); ctx.arc(cx, cy-S*.06, S*.29, 0, Math.PI*2); ctx.fill();
+  // eye sockets
+  ctx.fillStyle = '#1a1a2e';
+  ctx.beginPath(); ctx.ellipse(cx-S*.13, cy-S*.04, S*.11, S*.14, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx+S*.13, cy-S*.04, S*.11, S*.14, 0, 0, Math.PI*2); ctx.fill();
+  // eerie blue shine in sockets
+  ctx.fillStyle = 'rgba(52,152,219,.45)';
+  ctx.beginPath(); ctx.arc(cx-S*.08, cy-S*.1, S*.03, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx+S*.18, cy-S*.1, S*.03, 0, Math.PI*2); ctx.fill();
+  // nose triangle
+  ctx.fillStyle = '#1a1a2e';
+  ctx.beginPath(); ctx.moveTo(cx, cy+S*.09); ctx.lineTo(cx-S*.05, cy+S*.18); ctx.lineTo(cx+S*.05, cy+S*.18); ctx.closePath(); ctx.fill();
+  // teeth
+  ctx.fillStyle = '#ecf0f1';
+  ctx.fillRect(cx-S*.25, cy+S*.22, S*.5, S*.13);
+  ctx.strokeStyle = '#bdc3c7'; ctx.lineWidth = S*.018;
+  for (let t = -2; t <= 2; t++) {
+    ctx.beginPath(); ctx.moveTo(cx+t*S*.1, cy+S*.22); ctx.lineTo(cx+t*S*.1, cy+S*.35); ctx.stroke();
+  }
+  ctx.strokeStyle = '#1a1a2e'; ctx.lineWidth = S*.024;
+  ctx.strokeRect(cx-S*.25, cy+S*.22, S*.5, S*.13);
+}
+
+// ══ MEME CATALOGUE ═══════════════════════════
+const MEMES = [
+  { id:1, name:'El Moai',    bg:['#636e72','#b2bec3'], draw:drawMoai    },
+  { id:2, name:'Trollface',  bg:['#2c3e50','#7f8c8d'], draw:drawTroll   },
+  { id:3, name:'Forever',    bg:['#2471a3','#5dade2'], draw:drawForever },
+  { id:4, name:'Doge',       bg:['#d68910','#f5cba7'], draw:drawDoge    },
+  { id:5, name:'Rage Face',  bg:['#922b21','#e74c3c'], draw:drawRage    },
+  { id:6, name:'Cool Guy',   bg:['#1a1a2e','#2c3e50'], draw:drawCool    },
+  { id:7, name:'Pepe',       bg:['#1d8348','#27ae60'], draw:drawPepe    },
+  { id:8, name:'Cráneo GG',  bg:['#212f3c','#566573'], draw:drawSkull   },
+];
+
+// ══ STORAGE ══════════════════════════════════
+const mk = t => `memo_wins_${t}`;
+function getWins(t)  { return parseInt(localStorage.getItem(mk(t)) || '0'); }
+function addWin(t)   { const w = getWins(t)+1; localStorage.setItem(mk(t), w); return w; }
+function resetAll()  { ['rojo','azul'].forEach(t => localStorage.removeItem(mk(t))); }
+function pct(w)      { return Math.min(100, Math.round(w / WIN_ROUNDS * 100)); }
+
+// ══ NAVIGATION ═══════════════════════════════
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function refreshMenu() {
+  ['rojo','azul'].forEach(t => {
+    const w = getWins(t), p = pct(w);
+    const u = t === 'rojo' ? 'R' : 'A';
+    document.getElementById('mScore'+u).textContent = w;
+    document.getElementById('mBar'+u).style.width   = p + '%';
+    document.getElementById('mPct'+u).textContent   = p + '% completado';
+  });
+  document.getElementById('mTarget').textContent = WIN_ROUNDS;
+}
+
+function goPickFirst() { show('pickScreen'); }
+
+function doReset() {
+  if (confirm('¿Reiniciar el progreso del Memorice?')) { resetAll(); refreshMenu(); }
+}
+
+// ══ GAME STATE ════════════════════════════════
+let gameCards = [], cardEls = [], flippedIdx = [];
+let matchedPairs = 0, scores = {rojo:0,azul:0};
+let currentTurn = 'rojo', locked = false;
+
+function startGame(firstTeam) {
+  currentTurn = firstTeam;
+  scores      = {rojo:0, azul:0};
+  flippedIdx  = [];
+  matchedPairs = 0;
+  locked      = false;
+
+  // build shuffled deck
+  const deck = [];
+  MEMES.forEach(m => { deck.push({...m}); deck.push({...m}); });
+  for (let i = deck.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i+1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  gameCards = deck;
+
+  buildGrid();
+  updateHUD();
+  show('gameScreen');
+}
+
+function buildGrid() {
+  const grid = document.getElementById('cardGrid');
+  grid.innerHTML = '';
+  cardEls = [];
+
+  gameCards.forEach((card, i) => {
+    const el = document.createElement('div');
+    el.className = 'card';
+
+    const bg = `linear-gradient(135deg,${card.bg[0]},${card.bg[1]})`;
+    el.innerHTML = `
+      <div class="card-inner">
+        <div class="card-face card-back"><div class="back-num">${i + 1}</div></div>
+        <div class="card-face card-front" style="background:${bg}">
+          <canvas width="120" height="120"></canvas>
+          <div class="meme-label">${card.name}</div>
+        </div>
+      </div>`;
+
+    const cv  = el.querySelector('canvas');
+    const ctx = cv.getContext('2d');
+    card.draw(ctx, 120);
+
+    el.addEventListener('click', () => onCardClick(i));
+    grid.appendChild(el);
+    cardEls.push(el);
+  });
+}
+
+function onCardClick(idx) {
+  if (locked) return;
+  if (flippedIdx.includes(idx)) return;
+  if (cardEls[idx].classList.contains('matched')) return;
+
+  cardEls[idx].classList.add('flipped');
+  flippedIdx.push(idx);
+
+  if (flippedIdx.length === 2) {
+    locked = true;
+    setTimeout(checkMatch, 950);
+  }
+}
+
+function checkMatch() {
+  const [a, b] = flippedIdx;
+  if (gameCards[a].id === gameCards[b].id) {
+    cardEls[a].classList.add('matched');
+    cardEls[b].classList.add('matched');
+    scores[currentTurn]++;
+    matchedPairs++;
+    flippedIdx = [];
+    locked = false;
+    updateHUD();
+    if (matchedPairs === MEMES.length) setTimeout(endRound, 500);
+    // match → keep your turn
+  } else {
+    setTimeout(() => {
+      cardEls[a].classList.remove('flipped');
+      cardEls[b].classList.remove('flipped');
+      flippedIdx  = [];
+      currentTurn = currentTurn === 'rojo' ? 'azul' : 'rojo';
+      locked      = false;
+      updateHUD();
+    }, 450);
+  }
+}
+
+function updateHUD() {
+  const isR = currentTurn === 'rojo';
+  const clr = isR ? '#e74c3c' : '#3498db';
+  document.getElementById('turnDot').style.background = clr;
+  document.getElementById('turnLbl').textContent      = `Turno: ${isR ? 'Rojo 🔴' : 'Azul 🔵'}`;
+  document.getElementById('scoreR').textContent       = scores.rojo;
+  document.getElementById('scoreA').textContent       = scores.azul;
+  document.getElementById('pairsLeft').textContent    = `${MEMES.length - matchedPairs} parejas`;
+}
+
+function endRound() {
+  const tie    = scores.rojo === scores.azul;
+  const winner = scores.rojo > scores.azul ? 'rojo' : scores.azul > scores.rojo ? 'azul' : null;
+
+  const wins = { rojo: getWins('rojo'), azul: getWins('azul') };
+  if (winner) wins[winner] = addWin(winner);
+
+  document.getElementById('rndR').textContent = scores.rojo;
+  document.getElementById('rndA').textContent = scores.azul;
+  document.getElementById('rndWinsLine').textContent =
+    `Victorias: Rojo ${wins.rojo} · Azul ${wins.azul}  (meta: ${WIN_ROUNDS})`;
+
+  if (tie) {
+    document.getElementById('rndTag').textContent   = '¡Empate!';
+    document.getElementById('rndWinner').textContent = '🤝 Tablas';
+    document.getElementById('rndWinner').style.color = '#f39c12';
+  } else {
+    const clr  = winner === 'rojo' ? '#e74c3c' : '#3498db';
+    const name = winner === 'rojo' ? '🔴 Equipo Rojo' : '🔵 Equipo Azul';
+    document.getElementById('rndTag').textContent    = '¡Ganó la ronda!';
+    document.getElementById('rndWinner').textContent = name;
+    document.getElementById('rndWinner').style.color = clr;
+  }
+
+  refreshMenu();
+  show('roundScreen');
+  if (winner && wins[winner] >= WIN_ROUNDS) setTimeout(() => showVictory(winner), 1200);
+}
+
+function showVictory(team) {
+  const clr  = team === 'rojo' ? '#e74c3c' : '#3498db';
+  const name = team === 'rojo' ? '🔴 EQUIPO ROJO 🔴' : '🔵 EQUIPO AZUL 🔵';
+  document.getElementById('vicTitle').textContent = name;
+  document.getElementById('vicTitle').style.color = clr;
+  show('victoryScreen');
+  launchConfetti(clr);
+}
+
+function launchConfetti(clr) {
+  const colors = [clr, '#f39c12', '#ffd93d', '#fff'];
+  for (let i = 0; i < 80; i++) {
+    setTimeout(() => {
+      const el = document.createElement('div');
+      el.className = 'confetti';
+      const sz = 6 + Math.random() * 10;
+      el.style.cssText = [
+        `width:${sz}px`,`height:${sz*1.6}px`,
+        `background:${colors[Math.floor(Math.random()*colors.length)]}`,
+        `left:${Math.random()*100}vw`,`top:-20px`,
+        `animation-duration:${1.5+Math.random()*2}s`,
+        `animation-delay:${Math.random()*0.3}s`
+      ].join(';');
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }, i * 30);
+  }
+}
+
+refreshMenu();
+</script>
+</body>
+</html>

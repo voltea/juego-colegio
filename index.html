@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🐔 GRITO LOCO — Rojo vs Azul</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: #0d0d1e;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  color: #fff;
+  overflow: hidden;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#app { width: 100%; max-width: 860px; padding: 0 16px; text-align: center; }
+
+.screen { display: none; animation: fadeIn 0.3s ease; }
+.screen.active { display: block; }
+
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ── TITLE ── */
+.main-title {
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  font-weight: 900;
+  letter-spacing: -1px;
+  background: linear-gradient(135deg, #ff6b6b 0%, #ffd93d 50%, #6bcbff 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: titleFloat 3s ease-in-out infinite;
+}
+@keyframes titleFloat {
+  0%,100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+.subtitle { color: #8888aa; font-size: 1rem; margin: 4px 0 24px; letter-spacing: 1px; }
+
+/* ── TEAM CARDS (menu) ── */
+.teams-row {
+  display: flex;
+  gap: 20px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 8px 0 24px;
+}
+
+.team-card {
+  background: rgba(255,255,255,0.04);
+  border-radius: 18px;
+  padding: 20px 28px;
+  min-width: 200px;
+  border: 2px solid;
+  transition: transform 0.25s;
+  flex: 1;
+  max-width: 260px;
+}
+.team-card:hover { transform: scale(1.03); }
+.team-card.rojo { border-color: #e74c3c; }
+.team-card.azul { border-color: #3498db; }
+
+.card-title { font-size: 1.3rem; font-weight: 700; margin-bottom: 6px; }
+.team-card.rojo .card-title { color: #e74c3c; }
+.team-card.azul .card-title { color: #3498db; }
+
+.big-score { font-size: 2.8rem; font-weight: 900; line-height: 1; margin: 6px 0; }
+
+.prog-track {
+  background: rgba(255,255,255,0.1);
+  border-radius: 99px;
+  height: 11px;
+  overflow: hidden;
+  margin: 6px 0 4px;
+}
+.prog-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.6s cubic-bezier(.4,0,.2,1);
+  min-width: 4px;
+}
+.team-card.rojo .prog-fill { background: linear-gradient(90deg,#c0392b,#ff6b6b); }
+.team-card.azul .prog-fill { background: linear-gradient(90deg,#2980b9,#74b9ff); }
+.prog-label { font-size: 0.85rem; color: #aaa; }
+
+/* ── BUTTONS ── */
+.btn {
+  border: none; border-radius: 12px;
+  padding: 13px 32px;
+  font-size: 1.1rem; font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  text-transform: uppercase; letter-spacing: 1px;
+  display: inline-block;
+}
+.btn:hover  { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
+.btn:active { transform: translateY(0); }
+
+.btn-play  { background: linear-gradient(135deg,#f39c12,#e67e22); color:#fff; }
+.btn-rojo  { background: linear-gradient(135deg,#c0392b,#e74c3c); color:#fff; }
+.btn-azul  { background: linear-gradient(135deg,#2980b9,#3498db); color:#fff; }
+.btn-ghost { background: rgba(255,255,255,0.08); color:#ccc; font-size:.9rem; padding:8px 20px; }
+
+.target-note { font-size: .8rem; color: #555; margin-top: 10px; }
+
+/* ── TEAM SELECT ── */
+.select-title { font-size: 1.8rem; font-weight: 700; margin-bottom: 6px; }
+.select-hint  { color:#8888aa; font-size:.9rem; margin-bottom:24px; }
+
+.pick-cards { display:flex; gap:24px; justify-content:center; flex-wrap:wrap; margin-bottom:24px; }
+.pick-card {
+  background:rgba(255,255,255,0.04); border-radius:20px;
+  padding:28px 36px; cursor:pointer;
+  transition:all 0.25s; border:3px solid;
+  flex:1; max-width:220px;
+}
+.pick-card.rojo { border-color:#e74c3c; }
+.pick-card.rojo:hover { background:rgba(231,76,60,0.18); transform:scale(1.07); }
+.pick-card.azul { border-color:#3498db; }
+.pick-card.azul:hover { background:rgba(52,152,219,0.18); transform:scale(1.07); }
+
+.pick-icon  { font-size:4.5rem; margin-bottom:10px; }
+.pick-name  { font-size:1.6rem; font-weight:800; }
+.pick-card.rojo .pick-name { color:#e74c3c; }
+.pick-card.azul .pick-name { color:#3498db; }
+.pick-score { font-size:.9rem; color:#aaa; margin-top:8px; }
+
+/* ── COUNTDOWN ── */
+.countdown-wrap { padding: 40px 0; }
+.cdw-hint { font-size:1.3rem; color:#8888aa; margin-bottom:16px; }
+.cdw-num {
+  font-size:clamp(5rem,18vw,10rem); font-weight:900; line-height:1;
+  animation: popIn .7s cubic-bezier(.3,1.4,.5,1);
+}
+@keyframes popIn {
+  0%   { transform:scale(2); opacity:0; }
+  60%  { transform:scale(0.9); opacity:1; }
+  100% { transform:scale(1); }
+}
+.cdw-sub { font-size:.95rem; color:#555; margin-top:16px; }
+
+/* ── GAME SCREEN ── */
+#gameScreen { display:none; }
+#gameScreen.active { display:block; }
+
+.game-hud {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:6px 4px 4px; max-width:800px; margin:0 auto;
+}
+.mic-row { display:flex; align-items:center; gap:8px; font-size:.85rem; color:#aaa; }
+.mic-track { width:90px; height:7px; background:rgba(255,255,255,.1); border-radius:4px; overflow:hidden; }
+.mic-fill  { height:100%; background:#2ecc71; border-radius:4px; transition:width .04s; }
+.hud-score  { font-size:1.05rem; font-weight:700; }
+.hud-team   { font-size:.95rem; font-weight:700; }
+.hud-timer  { font-size:.95rem; }
+
+#gameCanvas {
+  display:block; margin:0 auto; border-radius:14px;
+  box-shadow:0 0 50px rgba(0,0,0,.6);
+  max-width:100%;
+}
+.game-hint { font-size:.75rem; color:#444; margin-top:5px; }
+
+/* ── RESULTS ── */
+.result-wrap { max-width:420px; margin:0 auto; }
+.result-team  { font-size:1.6rem; font-weight:700; margin-bottom:4px; }
+.result-tag   { font-size:.85rem; color:#888; margin-bottom:4px; }
+.result-pts   { font-size:5rem; font-weight:900; line-height:1; margin:8px 0; }
+.result-box {
+  background:rgba(255,255,255,.05); border-radius:14px;
+  padding:18px 22px; margin:18px 0;
+}
+.result-box .prog-label { margin-bottom:8px; font-size:.9rem; }
+.result-total  { font-size:1.2rem; font-weight:700; margin-top:6px; }
+.result-btns   { display:flex; gap:12px; justify-content:center; margin-top:18px; flex-wrap:wrap; }
+
+/* ── VICTORY ── */
+.vic-emoji { font-size:6rem; margin-bottom:8px; animation:bounce 0.6s ease-in-out infinite alternate; }
+@keyframes bounce { from{transform:translateY(0)} to{transform:translateY(-16px)} }
+.vic-title {
+  font-size:clamp(2.2rem,7vw,4rem); font-weight:900;
+  animation:glow 0.8s ease-in-out infinite alternate;
+}
+@keyframes glow {
+  from { text-shadow:0 0 10px currentColor; }
+  to   { text-shadow:0 0 30px currentColor, 0 0 60px currentColor; }
+}
+.vic-sub { font-size:1.3rem; color:#f39c12; margin:10px 0; }
+.vic-msg { font-size:.95rem; color:#888; margin-bottom:28px; }
+
+/* ── CONFETTI PARTICLE ── */
+.confetti {
+  position:fixed; pointer-events:none; border-radius:3px;
+  animation:confettiFall linear forwards;
+}
+@keyframes confettiFall {
+  0%   { opacity:1; transform:translateY(-20px) rotate(0deg) scale(1); }
+  100% { opacity:0; transform:translateY(110vh) rotate(720deg) scale(0.5); }
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ══ MENU ══ -->
+  <div id="menuScreen" class="screen active">
+    <div class="main-title">🐔 GRITO LOCO</div>
+    <div class="subtitle">¡Grita para volar — Rojo vs Azul!</div>
+
+    <div class="teams-row">
+      <div class="team-card rojo">
+        <div class="card-title">⚡ Equipo Rojo</div>
+        <div class="big-score" id="menuScoreRojo" style="color:#e74c3c">0</div>
+        <div class="prog-track"><div class="prog-fill" id="menuBarRojo" style="width:0%"></div></div>
+        <div class="prog-label" id="menuPctRojo">0% completado</div>
+      </div>
+      <div class="team-card azul">
+        <div class="card-title">💧 Equipo Azul</div>
+        <div class="big-score" id="menuScoreAzul" style="color:#3498db">0</div>
+        <div class="prog-track"><div class="prog-fill" id="menuBarAzul" style="width:0%"></div></div>
+        <div class="prog-label" id="menuPctAzul">0% completado</div>
+      </div>
+    </div>
+
+    <button class="btn btn-play" onclick="goTeamSelect()">¡ JUGAR !</button>
+    <br><br>
+    <button class="btn btn-ghost" onclick="doReset()">Reiniciar progreso</button>
+    <div class="target-note">Meta: <strong id="targetLabel">100</strong> puntos por equipo · Espacio / clic = alternativa al micrófono &nbsp;·&nbsp; <a href="memoria.html" style="color:#888;text-decoration:none">🧠 Memorice →</a></div>
+  </div>
+
+  <!-- ══ TEAM SELECT ══ -->
+  <div id="teamSelectScreen" class="screen">
+    <div class="select-title">¿Qué equipo juega ahora?</div>
+    <div class="select-hint">El jugador elige su equipo y grita para hacer volar al pájaro</div>
+    <div class="pick-cards">
+      <div class="pick-card rojo" onclick="pickTeam('rojo')">
+        <div class="pick-icon">🔴</div>
+        <div class="pick-name">ROJO</div>
+        <div class="pick-score">Puntos: <strong id="pickScoreRojo">0</strong></div>
+      </div>
+      <div class="pick-card azul" onclick="pickTeam('azul')">
+        <div class="pick-icon">🔵</div>
+        <div class="pick-name">AZUL</div>
+        <div class="pick-score">Puntos: <strong id="pickScoreAzul">0</strong></div>
+      </div>
+    </div>
+    <button class="btn btn-ghost" onclick="show('menuScreen')">← Volver</button>
+  </div>
+
+  <!-- ══ COUNTDOWN ══ -->
+  <div id="countdownScreen" class="screen">
+    <div class="countdown-wrap">
+      <div class="cdw-hint">¡Prepárate para gritar!</div>
+      <div class="cdw-num" id="cdwNum">3</div>
+      <div class="cdw-sub">Acerca el micrófono a tu boca</div>
+    </div>
+  </div>
+
+  <!-- ══ GAME ══ -->
+  <div id="gameScreen" class="screen">
+    <div class="game-hud">
+      <div class="mic-row">
+        🎤
+        <div class="mic-track"><div class="mic-fill" id="micFill" style="width:0%"></div></div>
+      </div>
+      <div class="hud-score" id="hudScore">0 pts</div>
+      <div class="hud-team"  id="hudTeam"></div>
+      <div class="hud-timer" id="hudTimer">⏱ 90s</div>
+    </div>
+    <canvas id="gameCanvas" width="800" height="440"></canvas>
+    <div class="game-hint">Espacio / clic / toque = alternativa al micrófono &nbsp;·&nbsp; ESC = salir</div>
+  </div>
+
+  <!-- ══ RESULTS ══ -->
+  <div id="resultsScreen" class="screen">
+    <div class="result-wrap">
+      <div class="result-team" id="resTName"></div>
+      <div class="result-tag">Puntos esta ronda</div>
+      <div class="result-pts"  id="resPts" style="color:#fff">0</div>
+      <div class="result-box">
+        <div class="prog-label">Progreso del equipo</div>
+        <div class="prog-track" style="height:14px;margin:8px 0;">
+          <div class="prog-fill" id="resBar" style="width:0%"></div>
+        </div>
+        <div class="result-total" id="resTotal"></div>
+      </div>
+      <div class="result-btns">
+        <button class="btn btn-play" onclick="goTeamSelect()">Siguiente jugador</button>
+        <button class="btn btn-ghost" onclick="show('menuScreen');refreshMenu()">Menú</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ VICTORY ══ -->
+  <div id="victoryScreen" class="screen">
+    <div class="vic-emoji">🏆</div>
+    <div class="vic-title" id="vicTitle"></div>
+    <div class="vic-sub">¡Ha alcanzado la meta!</div>
+    <div class="vic-msg">¡Felicitaciones a todo el equipo!</div>
+    <button class="btn btn-play" onclick="doReset();show('menuScreen');refreshMenu()">Jugar de nuevo</button>
+  </div>
+
+</div><!-- #app -->
+
+<script>
+// ══════════════════════════════════════════
+//  CONFIG
+// ══════════════════════════════════════════
+const WIN_TARGET   = 100;   // puntos totales para ganar
+const PIPE_GAP     = 168;   // (no usado, solo tuberías desde abajo)
+const BASE_INTERVAL= 110;   // frames entre tuberías
+const BASE_SPEED   = 3;     // velocidad inicial
+const GRAVITY      = 0.46;
+const MAX_VY_UP    = 9;
+const MAX_VY_DOWN  = 11;
+const GAME_SECS    = 90;    // segundos por ronda
+const FPS          = 60;
+
+// ══════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════
+let currentTeam  = 'rojo';
+let audioCtx     = null;
+let analyser     = null;
+let micStream    = null;
+let spaceHeld    = false;
+let gameRunning  = false;
+let rafId        = null;
+
+// ══════════════════════════════════════════
+//  STORAGE
+// ══════════════════════════════════════════
+const key = t => `gritoLoco_${t}`;
+
+function getScore(t) { return parseInt(localStorage.getItem(key(t)) || '0'); }
+function addPoints(t, n) {
+  const total = getScore(t) + n;
+  localStorage.setItem(key(t), total);
+  return total;
+}
+function pct(total) { return Math.min(100, Math.round(total / WIN_TARGET * 100)); }
+
+function resetScores() {
+  localStorage.removeItem(key('rojo'));
+  localStorage.removeItem(key('azul'));
+}
+
+// ══════════════════════════════════════════
+//  SCREEN NAVIGATION
+// ══════════════════════════════════════════
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function refreshMenu() {
+  const rScore = getScore('rojo'), aScore = getScore('azul');
+  const rPct = pct(rScore), aPct = pct(aScore);
+  document.getElementById('menuScoreRojo').textContent = rScore;
+  document.getElementById('menuScoreAzul').textContent = aScore;
+  document.getElementById('menuBarRojo').style.width   = rPct + '%';
+  document.getElementById('menuBarAzul').style.width   = aPct + '%';
+  document.getElementById('menuPctRojo').textContent   = rPct + '% completado';
+  document.getElementById('menuPctAzul').textContent   = aPct + '% completado';
+  document.getElementById('targetLabel').textContent   = WIN_TARGET;
+}
+
+function goTeamSelect() {
+  document.getElementById('pickScoreRojo').textContent = getScore('rojo');
+  document.getElementById('pickScoreAzul').textContent = getScore('azul');
+  show('teamSelectScreen');
+}
+
+function doReset() {
+  if (confirm('¿Reiniciar el progreso de ambos equipos?')) {
+    resetScores();
+    refreshMenu();
+  }
+}
+
+// ══════════════════════════════════════════
+//  TEAM PICK + COUNTDOWN
+// ══════════════════════════════════════════
+function pickTeam(t) {
+  currentTeam = t;
+  initMic();
+  runCountdown();
+}
+
+function runCountdown() {
+  show('countdownScreen');
+  const el   = document.getElementById('cdwNum');
+  const color = currentTeam === 'rojo' ? '#e74c3c' : '#3498db';
+  let count   = 3;
+
+  function tick() {
+    el.textContent = count;
+    el.style.color  = color;
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = 'popIn .7s cubic-bezier(.3,1.4,.5,1)';
+    if (count === 0) { setTimeout(startGame, 650); return; }
+    count--;
+    setTimeout(tick, 1000);
+  }
+  tick();
+}
+
+// ══════════════════════════════════════════
+//  MICROPHONE
+// ══════════════════════════════════════════
+async function initMic() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    micStream = stream;
+    audioCtx  = new (window.AudioContext || window.webkitAudioContext)();
+    analyser  = audioCtx.createAnalyser();
+    analyser.fftSize = 512;
+    audioCtx.createMediaStreamSource(stream).connect(analyser);
+  } catch(e) {
+    console.warn('Micrófono no disponible, usa Espacio / clic');
+  }
+}
+
+function getVolume() {
+  let micVol = 0;
+  if (analyser) {
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(data);
+    const avg = data.reduce((s,v) => s + v, 0) / data.length;
+    micVol = Math.min(1, avg / 55);
+  }
+  return Math.max(micVol, spaceHeld ? 0.85 : 0);
+}
+
+// ══════════════════════════════════════════
+//  GAME
+// ══════════════════════════════════════════
+function startGame() {
+  show('gameScreen');
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+
+  const canvas  = document.getElementById('gameCanvas');
+  const ctx     = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  // team theming
+  const isRojo   = currentTeam === 'rojo';
+  const clrMain  = isRojo ? '#e74c3c' : '#3498db';
+  const clrDark  = isRojo ? '#c0392b' : '#2980b9';
+  const clrLight = isRojo ? '#ff6b6b' : '#74b9ff';
+
+  document.getElementById('hudTeam').textContent  = isRojo ? '🔴 Rojo' : '🔵 Azul';
+  document.getElementById('hudTeam').style.color  = clrMain;
+  document.getElementById('hudScore').style.color = clrMain;
+
+  // bird
+  const bird = {
+    x: 110, y: H / 2, vy: 0,
+    r: 22, angle: 0,
+    dead: false, deadTimer: 0,
+    wingUp: false, wingTimer: 0
+  };
+
+  // clouds (2 layers)
+  const clouds = Array.from({length: 9}, (_, i) => ({
+    x: Math.random() * W,
+    y: 20 + Math.random() * (H * 0.55),
+    w: 50 + Math.random() * 90,
+    spd: 0.4 + Math.random() * 0.6,
+    a: 0.06 + Math.random() * 0.12
+  }));
+
+  // score pop texts
+  const popTexts = [];
+
+  let pipes     = [];
+  let score     = 0;
+  let frame     = 0;
+  let volLevel  = 0;
+  gameRunning   = true;
+
+  // ── helpers ──────────────────────────────
+  function spawnPipe() {
+    // gapY = borde superior de la tubería (entre 30% y 78% del alto)
+    const gapY = H * 0.30 + Math.random() * (H * 0.48);
+    pipes.push({ x: W + 30, gapY, passed: false });
+  }
+
+  function drawRoundedRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.lineTo(x + w - r, y);
+    c.arcTo(x+w, y, x+w, y+r, r);
+    c.lineTo(x+w, y+h-r);
+    c.arcTo(x+w, y+h, x+w-r, y+h, r);
+    c.lineTo(x+r, y+h);
+    c.arcTo(x, y+h, x, y+h-r, r);
+    c.lineTo(x, y+r);
+    c.arcTo(x, y, x+r, y, r);
+    c.closePath();
+  }
+
+  function drawPipe(c, px, gapY) {
+    const pw = 58, capH = 22, capW = 66;
+
+    // green gradient
+    const g = c.createLinearGradient(px, 0, px + pw, 0);
+    g.addColorStop(0,   '#1e8449');
+    g.addColorStop(0.4, '#27ae60');
+    g.addColorStop(1,   '#196f3d');
+
+    const gc = c.createLinearGradient(px - 4, 0, px + capW + 4, 0);
+    gc.addColorStop(0, '#1a7a3a'); gc.addColorStop(0.5, '#2ecc71'); gc.addColorStop(1, '#1a7a3a');
+
+    // cap (borde superior de la tubería)
+    c.fillStyle = gc;
+    drawRoundedRect(c, px - (capW-pw)/2, gapY, capW, capH, 6);
+    c.fill();
+
+    // shaft hacia abajo
+    c.fillStyle = g;
+    c.fillRect(px, gapY + capH, pw, H - gapY - capH);
+  }
+
+  function drawBird(c, b, vol) {
+    c.save();
+    c.translate(b.x, b.y);
+    c.rotate(b.angle);
+
+    // glow ring when flying
+    if (!b.dead && vol > 0.12) {
+      const ringR = b.r + 4 + vol * 18;
+      c.beginPath();
+      c.arc(0, 0, ringR, 0, Math.PI*2);
+      c.strokeStyle = clrMain;
+      c.lineWidth   = 2.5;
+      c.globalAlpha = vol * 0.55;
+      c.stroke();
+      c.globalAlpha = 1;
+    }
+
+    // shadow
+    c.beginPath();
+    c.ellipse(3, b.r - 4, b.r * 0.9, 6, 0, 0, Math.PI*2);
+    c.fillStyle = 'rgba(0,0,0,0.25)';
+    c.fill();
+
+    // body
+    const bg = c.createRadialGradient(-5, -6, 3, 0, 0, b.r);
+    bg.addColorStop(0, clrLight);
+    bg.addColorStop(1, clrDark);
+    c.beginPath();
+    c.arc(0, 0, b.r, 0, Math.PI*2);
+    c.fillStyle = bg;
+    c.fill();
+
+    // wing
+    const wingY = b.wingUp ? -b.r * 0.25 : b.r * 0.15;
+    c.beginPath();
+    c.ellipse(-b.r*0.25, wingY, b.r*0.55, b.r*0.22, -0.25, 0, Math.PI*2);
+    c.fillStyle = clrDark;
+    c.fill();
+
+    // eye white
+    c.beginPath();
+    c.arc(b.r*0.38, -b.r*0.22, 7.5, 0, Math.PI*2);
+    c.fillStyle = 'white';
+    c.fill();
+
+    // pupil
+    c.beginPath();
+    c.arc(b.r*0.38 + 1.2, -b.r*0.22, 3.8, 0, Math.PI*2);
+    c.fillStyle = b.dead ? 'red' : '#111';
+    c.fill();
+
+    // glint
+    if (!b.dead) {
+      c.beginPath();
+      c.arc(b.r*0.38 - 1.5, -b.r*0.22 - 2, 1.5, 0, Math.PI*2);
+      c.fillStyle = 'white';
+      c.fill();
+    }
+
+    // beak
+    c.beginPath();
+    c.moveTo(b.r*0.68, -2.5);
+    c.lineTo(b.r + 10, 0);
+    c.lineTo(b.r*0.68, 4.5);
+    c.closePath();
+    c.fillStyle = '#f39c12';
+    c.fill();
+
+    // dead X
+    if (b.dead) {
+      c.strokeStyle = 'white'; c.lineWidth = 2.5;
+      const ex = b.r*0.38, ey = -b.r*0.22, es = 5.5;
+      c.beginPath();
+      c.moveTo(ex-es,ey-es); c.lineTo(ex+es,ey+es);
+      c.moveTo(ex+es,ey-es); c.lineTo(ex-es,ey+es);
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  // ── main loop ────────────────────────────
+  function loop() {
+    if (!gameRunning) return;
+
+    const elapsed = frame / FPS;
+    const timeLeft = Math.max(0, GAME_SECS - Math.floor(elapsed));
+    const speed    = BASE_SPEED + Math.min(2, elapsed * 0.015);
+    const interval = Math.max(70, BASE_INTERVAL - Math.floor(elapsed * 0.3));
+
+    // VOLUME
+    volLevel = getVolume();
+    document.getElementById('micFill').style.width = (volLevel*100) + '%';
+
+    // HUD
+    document.getElementById('hudScore').textContent = score + ' pts';
+    document.getElementById('hudTimer').textContent =
+      (timeLeft <= 10 ? '⚠️' : '⏱') + ' ' + timeLeft + 's';
+    document.getElementById('hudTimer').style.color = timeLeft <= 10 ? '#e74c3c' : '#fff';
+
+    // TIME UP
+    if (timeLeft === 0 && !bird.dead) {
+      bird.dead = true;
+    }
+
+    // PHYSICS
+    if (!bird.dead) {
+      const upForce = volLevel * 13.5;
+      bird.vy = Math.max(-MAX_VY_UP, Math.min(MAX_VY_DOWN, bird.vy + GRAVITY - upForce));
+      bird.y += bird.vy;
+      bird.angle = Math.max(-0.52, Math.min(0.52, bird.vy * 0.075));
+
+      bird.wingTimer++;
+      if (bird.wingTimer % (volLevel > 0.1 ? 5 : 12) === 0) bird.wingUp = !bird.wingUp;
+
+      if (bird.y - bird.r < 0)  { bird.y = bird.r;  bird.vy = 2; }
+      if (bird.y + bird.r >= H) { bird.dead = true; }
+    } else {
+      bird.deadTimer++;
+      bird.vy = Math.min(MAX_VY_DOWN, bird.vy + GRAVITY);
+      bird.y += bird.vy;
+      bird.angle += 0.09;
+      if (bird.y > H + 60 || bird.deadTimer > 90) {
+        gameRunning = false;
+        endGame(score);
+        return;
+      }
+    }
+
+    // PIPES
+    if (frame > 0 && frame % interval === 0) spawnPipe();
+    for (let i = pipes.length - 1; i >= 0; i--) {
+      pipes[i].x -= speed;
+      if (!bird.dead) {
+        if (!pipes[i].passed && pipes[i].x + 58 < bird.x) {
+          pipes[i].passed = true;
+          score++;
+          popTexts.push({ x: bird.x, y: bird.y - 30, text: '+1', life: 1 });
+        }
+        const px = pipes[i].x, gY = pipes[i].gapY;
+        if (bird.x + bird.r > px && bird.x - bird.r < px + 58) {
+          if (bird.y + bird.r > gY) {
+            bird.dead = true;
+          }
+        }
+      }
+      if (pipes[i].x < -90) pipes.splice(i, 1);
+    }
+
+    // CLOUDS
+    clouds.forEach(cl => {
+      cl.x -= cl.spd * 0.7;
+      if (cl.x + cl.w < 0) { cl.x = W + cl.w; cl.y = 20 + Math.random() * H * 0.55; }
+    });
+
+    // POP TEXTS
+    for (let i = popTexts.length-1; i >= 0; i--) {
+      popTexts[i].y -= 1.8;
+      popTexts[i].life -= 0.04;
+      if (popTexts[i].life <= 0) popTexts.splice(i, 1);
+    }
+
+    frame++;
+
+    // ── DRAW ──────────────────────────────
+    // background
+    const bgG = ctx.createLinearGradient(0, 0, 0, H);
+    bgG.addColorStop(0, isRojo ? '#1c0a0a' : '#0a0a1c');
+    bgG.addColorStop(1, isRojo ? '#2d1010' : '#0a1028');
+    ctx.fillStyle = bgG;
+    ctx.fillRect(0, 0, W, H);
+
+    // stars
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    for (let s = 0; s < 40; s++) {
+      // deterministic using seeded positions stored in clouds... skip, just draw static
+    }
+
+    // clouds
+    clouds.forEach(cl => {
+      ctx.globalAlpha = cl.a;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.ellipse(cl.x + cl.w/2, cl.y, cl.w/2, cl.w*0.28, 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    });
+
+    // ground
+    const grdH = 24;
+    const grdG = ctx.createLinearGradient(0, H-grdH, 0, H);
+    grdG.addColorStop(0, '#1a3a1a'); grdG.addColorStop(1, '#0d1f0d');
+    ctx.fillStyle = grdG;
+    ctx.fillRect(0, H-grdH, W, grdH);
+    ctx.fillStyle = '#27ae60';
+    ctx.fillRect(0, H-grdH, W, 4);
+
+    // pipes
+    pipes.forEach(p => drawPipe(ctx, p.x, p.gapY));
+
+    // bird
+    drawBird(ctx, bird, volLevel);
+
+    // pop texts
+    popTexts.forEach(p => {
+      ctx.globalAlpha = p.life;
+      ctx.font = 'bold 20px Arial';
+      ctx.fillStyle = clrLight;
+      ctx.textAlign = 'center';
+      ctx.fillText(p.text, p.x, p.y);
+      ctx.globalAlpha = 1;
+    });
+
+    // score center-top
+    ctx.font = 'bold 30px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.fillText(score, W/2, 42);
+    ctx.font = '11px Arial';
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    ctx.fillText('PUNTOS', W/2, 56);
+    ctx.textAlign = 'left';
+
+    rafId = requestAnimationFrame(loop);
+  }
+
+  loop();
+}
+
+// ══════════════════════════════════════════
+//  END GAME
+// ══════════════════════════════════════════
+function endGame(score) {
+  const newTotal = addPoints(currentTeam, score);
+  const p        = pct(newTotal);
+  const isRojo   = currentTeam === 'rojo';
+  const clr      = isRojo ? '#e74c3c' : '#3498db';
+  const name     = isRojo ? '🔴 Equipo Rojo' : '🔵 Equipo Azul';
+
+  document.getElementById('resTName').textContent   = name;
+  document.getElementById('resTName').style.color   = clr;
+  document.getElementById('resPts').textContent     = score;
+  document.getElementById('resPts').style.color     = clr;
+  document.getElementById('resBar').style.width     = p + '%';
+  document.getElementById('resBar').style.background= clr;
+  document.getElementById('resTotal').textContent   = `${newTotal} / ${WIN_TARGET} pts → ${p}%`;
+
+  show('resultsScreen');
+  refreshMenu();
+
+  if (p >= 100) setTimeout(showVictory, 1200);
+}
+
+// ══════════════════════════════════════════
+//  VICTORY
+// ══════════════════════════════════════════
+function showVictory() {
+  const isRojo = currentTeam === 'rojo';
+  const clr    = isRojo ? '#e74c3c' : '#3498db';
+  const name   = isRojo ? '🔴 EQUIPO ROJO 🔴' : '🔵 EQUIPO AZUL 🔵';
+
+  document.getElementById('vicTitle').textContent = name;
+  document.getElementById('vicTitle').style.color = clr;
+  show('victoryScreen');
+  launchConfetti(clr);
+}
+
+function launchConfetti(clr) {
+  const colors = [clr, '#f39c12', '#ffd93d', '#fff'];
+  for (let i = 0; i < 80; i++) {
+    setTimeout(() => {
+      const el  = document.createElement('div');
+      el.className = 'confetti';
+      const size = 6 + Math.random() * 10;
+      el.style.cssText = [
+        `width:${size}px`, `height:${size*1.6}px`,
+        `background:${colors[Math.floor(Math.random()*colors.length)]}`,
+        `left:${Math.random()*100}vw`,
+        `top:-20px`,
+        `animation-duration:${1.5 + Math.random()*2}s`,
+        `animation-delay:${Math.random()*0.5}s`
+      ].join(';');
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }, i * 30);
+  }
+}
+
+// ══════════════════════════════════════════
+//  KEYBOARD / POINTER CONTROLS
+// ══════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.code === 'ArrowUp') {
+    spaceHeld = true;
+    e.preventDefault();
+  }
+  if (e.code === 'Escape' && gameRunning) {
+    gameRunning = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    show('menuScreen');
+    refreshMenu();
+  }
+});
+document.addEventListener('keyup', e => {
+  if (e.code === 'Space' || e.code === 'ArrowUp') spaceHeld = false;
+});
+
+document.addEventListener('mousedown', e => {
+  if (document.getElementById('gameScreen').classList.contains('active')) {
+    spaceHeld = true;
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+});
+document.addEventListener('mouseup', () => { spaceHeld = false; });
+
+document.addEventListener('touchstart', e => {
+  if (document.getElementById('gameScreen').classList.contains('active')) {
+    spaceHeld = true;
+    e.preventDefault();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}, { passive: false });
+document.addEventListener('touchend', () => { spaceHeld = false; });
+
+// ══════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════
+refreshMenu();
+</script>
+</body>
+</html>
